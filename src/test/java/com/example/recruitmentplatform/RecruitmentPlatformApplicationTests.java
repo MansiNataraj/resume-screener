@@ -1,10 +1,10 @@
-package com.example.resume;
+package com.example.recruitmentplatform;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class ResumeApplicationTests {
+class RecruitmentPlatformApplicationTests {
 
 	@Test
 	void contextLoads() {
