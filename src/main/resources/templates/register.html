@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="dark">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Register - AI Recruitment Platform</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="auth-page">
+<div class="container">
+    <div class="card">
+        <h2>Create an Account</h2>
+        <form id="register-form">
+            <label>Full Name</label>
+            <input type="text" id="fullName" required>
+            <label>Email</label>
+            <input type="email" id="email" required>
+            <label>Password (min 8 characters)</label>
+            <input type="password" id="password" minlength="8" required>
+            <button type="submit">Register</button>
+        </form>
+        <p id="message" class="error"></p>
+        <p class="muted">Already have an account? <a href="/login">Log in</a></p>
+    </div>
+</div>
+<script src="/js/app.js"></script>
+<script>
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fullName = document.getElementById('fullName').value;
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        try {
+            const res = await apiJson('/api/auth/register', 'POST', { fullName, email, password });
+            saveSession(res.token, res.email, res.fullName, res.role);
+            window.location.href = '/dashboard';
+        } catch (err) {
+            document.getElementById('message').textContent = err.message;
+        }
+    });
+</script>
+</body>
+</html>

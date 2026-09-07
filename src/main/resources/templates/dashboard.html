@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="dark">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dashboard - AI Recruitment Platform</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav id="nav-bar"></nav>
+<div class="container">
+    <div class="flex">
+        <div>
+            <div class="card">
+                <h2>Create Job Description</h2>
+                <form id="jd-form">
+                    <label>Title *</label>
+                    <input type="text" id="title" required>
+                    <label>Department</label>
+                    <input type="text" id="department">
+                    <label>Description *</label>
+                    <textarea id="description" required></textarea>
+                    <label>Required Skills (comma separated)</label>
+                    <input type="text" id="requiredSkills">
+                    <label>Preferred Skills (comma separated)</label>
+                    <input type="text" id="preferredSkills">
+                    <label>Responsibilities</label>
+                    <textarea id="responsibilities"></textarea>
+                    <label>Minimum Experience (years)</label>
+                    <input type="number" id="minimumExperience" min="0" value="0">
+                    <label>Location</label>
+                    <input type="text" id="location">
+                    <label>Employment Type</label>
+                    <input type="text" id="employmentType" placeholder="Full-time, Contract, ...">
+                    <button type="submit">Create Job Description</button>
+                </form>
+                <p id="jd-message" class="error"></p>
+            </div>
+        </div>
+        <div>
+            <div class="card">
+                <h2>Job Descriptions</h2>
+                <label><input type="checkbox" id="active-only" style="width:auto;display:inline-block;"> Active only</label>
+                <table id="jd-table">
+                    <thead><tr><th>Title</th><th>Status</th><th>Min Exp</th><th></th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="/js/app.js"></script>
+<script>
+    requireAuth();
+
+    async function loadJobs() {
+        const activeOnly = document.getElementById('active-only').checked;
+        const jobs = await api('/api/job-descriptions?activeOnly=' + activeOnly);
+        const tbody = document.querySelector('#jd-table tbody');
+        tbody.innerHTML = '';
+        jobs.forEach(job => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = '<td><a href="/jobs/' + job.id + '">' + job.title + '</a></td>' +
+                '<td>' + job.status + '</td>' +
+                '<td>' + (job.minimumExperience ?? '-') + '</td>' +
+                '<td><button class="danger" data-id="' + job.id + '">Deactivate</button></td>';
+            tbody.appendChild(tr);
+        });
+        tbody.querySelectorAll('button.danger').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                await api('/api/job-descriptions/' + btn.dataset.id, { method: 'DELETE' });
+                loadJobs();
+            });
+        });
+    }
+
+    document.getElementById('active-only').addEventListener('change', loadJobs);
+
+    document.getElementById('jd-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+            title: document.getElementById('title').value,
+            department: document.getElementById('department').value,
+            description: document.getElementById('description').value,
+            requiredSkills: document.getElementById('requiredSkills').value,
+            preferredSkills: document.getElementById('preferredSkills').value,
+            responsibilities: document.getElementById('responsibilities').value,
+            minimumExperience: parseInt(document.getElementById('minimumExperience').value || '0', 10),
+            location: document.getElementById('location').value,
+            employmentType: document.getElementById('employmentType').value
+        };
+        try {
+            await apiJson('/api/job-descriptions', 'POST', payload);
+            document.getElementById('jd-form').reset();
+            document.getElementById('jd-message').textContent = '';
+            loadJobs();
+        } catch (err) {
+            document.getElementById('jd-message').textContent = err.message;
+        }
+    });
+
+    loadJobs();
+</script>
+</body>
+</html>

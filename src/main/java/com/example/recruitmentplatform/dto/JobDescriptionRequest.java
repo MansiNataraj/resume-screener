@@ -18,7 +18,15 @@ public record JobDescriptionRequest(
 
         String requiredSkills,
 
+        String preferredSkills,
+
+        String responsibilities,
+
         @Min(value = 0, message = "Minimum experience cannot be negative")
-        Integer minimumExperience
+        Integer minimumExperience,
+
+        String location,
+
+        String employmentType
 ) {
 }

@@ -4,12 +4,9 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -19,11 +16,14 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * A candidate who has had a resume uploaded for a specific job description.
- * Each row represents one resume upload tied to one job description - if the
- * same person applies to another JD later, that's a separate Candidate row.
- * A richer "application" model (shared candidate profile across many JDs,
- * status workflow, etc.) can be introduced later if needed.
+ * A candidate profile. A candidate is intentionally NOT tied to a single
+ * Job Description - the same candidate can apply to multiple JDs over
+ * time. See CandidateJobApplication for the per-JD relationship, and
+ * ScreeningResult for the per-JD AI evaluation.
+ *
+ * A candidate's most recently uploaded resume (file + extracted text) is
+ * kept here since, in practice, a candidate has one current resume on
+ * file at a time.
  */
 @Entity
 @Table(name = "candidates")
@@ -39,7 +39,7 @@ public class Candidate {
     @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false)
+    @Column(nullable = false, unique = true)
     private String email;
 
     private String phone;
@@ -50,9 +50,8 @@ public class Candidate {
     @Column(name = "resume_file_path", nullable = false)
     private String resumeFilePath;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "job_description_id", nullable = false)
-    private JobDescription jobDescription;
+    @Column(name = "resume_text", columnDefinition = "TEXT")
+    private String resumeText;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

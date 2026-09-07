@@ -1,11 +1,27 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="color-scheme" content="dark">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>AI Recruitment Platform</title>
+    <link rel="stylesheet" href="/css/style.css">
 </head>
-<body>
-    <h1>AI Recruitment Platform</h1>
-    <p>Job Description management is now available via the /api/job-descriptions API.</p>
+<body class="auth-page">
+<div class="container">
+    <div class="card">
+        <h1>AI Recruitment Platform</h1>
+        <p>An AI-assisted recruitment tool: create job descriptions, upload candidate resumes, screen them
+            against a job with AI, rank candidates, and manage outreach - all from one place.</p>
+        <p style="display:flex; gap:12px; margin-top:20px;">
+            <a href="/login" style="flex:1;"><button style="width:100%;">Log in</button></a>
+            <a href="/register" style="flex:1;"><button class="secondary" style="width:100%;">Register</button></a>
+        </p>
+    </div>
+</div>
+<script src="/js/app.js"></script>
+<script>
+    if (getToken()) { window.location.href = '/dashboard'; }
+</script>
 </body>
 </html>

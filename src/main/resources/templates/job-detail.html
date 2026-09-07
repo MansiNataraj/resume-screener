@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="dark">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Job Description - AI Recruitment Platform</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav id="nav-bar"></nav>
+<div class="container" th:attr="data-job-id=${jobId}" id="page-root">
+
+    <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="tab-jd">Job &amp; Resumes</button>
+        <button type="button" class="tab-btn" data-tab="tab-screening">Screening &amp; Reports</button>
+        <button type="button" class="tab-btn" data-tab="tab-categorization">Categorization</button>
+    </div>
+
+    <!-- ================= TAB 1: Job description + resume upload ================= -->
+    <div class="tab-panel" id="tab-jd">
+        <div class="card">
+            <h2 id="jd-title">Loading...</h2>
+            <p id="jd-meta" class="muted"></p>
+
+            <h3>Description</h3>
+            <div id="jd-description"></div>
+
+            <h3>Required Skills</h3>
+            <div id="jd-required-skills" class="chip-list"></div>
+
+            <h3>Preferred Skills</h3>
+            <div id="jd-preferred-skills" class="chip-list"></div>
+
+            <h3>Responsibilities</h3>
+            <div id="jd-responsibilities"></div>
+        </div>
+
+        <div class="flex">
+            <div>
+                <div class="card">
+                    <h3>Upload Resumes</h3>
+                    <p class="muted">Select one or more PDFs. Candidate name, email, and phone are read automatically from each resume - no need to type them in.</p>
+                    <label>Resume(s) (PDF) *</label>
+                    <input type="file" id="resumeFiles" accept="application/pdf" multiple>
+                    <button id="upload-submit" disabled>Upload</button>
+                    <p class="muted">Uploads run as a background screening batch - watch progress below.</p>
+                    <pre id="upload-result" class="muted" style="white-space:pre-wrap;"></pre>
+                </div>
+            </div>
+
+            <div>
+                <div class="card">
+                    <h3>Candidates</h3>
+                    <table id="candidates-table">
+                        <thead><tr><th>Name</th><th>Email</th><th>Latest Match</th><th>AI Rec.</th><th>Decision</th><th></th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= TAB 2: Screening + reports ================= -->
+    <div class="tab-panel" id="tab-screening" hidden>
+        <div class="card">
+            <h3>Screen Candidates</h3>
+            <p class="muted">Screens every applicant who hasn't already been AI-screened for this job description, all at once.</p>
+            <div style="display:flex; gap:12px; align-items:center;">
+                <button id="screen-all-btn">Screen All Candidates</button>
+                <span id="screen-all-status" class="muted"></span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Ranking</h3>
+            <table id="ranking-table">
+                <thead><tr><th>#</th><th>Name</th><th>Match %</th><th>AI Recommendation</th><th>Summary</th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <p class="muted">AI recommendation is a screening aid, not a hiring decision - record the actual
+                decision per candidate from the Candidates table above or the Categorization tab.</p>
+        </div>
+
+        <div class="card">
+            <h3>Top-N Reports</h3>
+            <p class="muted">Generates a detailed PDF report for only the top N ranked candidates.</p>
+            <label>How many top candidates?</label>
+            <input type="number" id="topN" min="1" value="3">
+            <button id="topn-btn">Generate Reports</button>
+            <ul id="reports-list"></ul>
+        </div>
+    </div>
+
+    <!-- ================= TAB 3: Categorization ================= -->
+    <div class="tab-panel" id="tab-categorization" hidden>
+        <div class="card">
+            <h3>Categorization</h3>
+            <button id="categorize-btn" class="secondary">Refresh Categorization</button>
+            <div id="categorization-result"></div>
+        </div>
+
+        <div class="card">
+            <h3>Send Email</h3>
+            <form id="email-form">
+                <label>Candidate ID *</label>
+                <input type="number" id="emailCandidateId" required>
+                <label>Email Type *</label>
+                <select id="emailType">
+                    <option value="SELECTED_CANDIDATE">Selected candidate</option>
+                    <option value="NEXT_STAGE_INVITATION">Next stage invitation</option>
+                    <option value="ALTERNATIVE_ROLE_SUGGESTION">Alternative role suggestion</option>
+                    <option value="ASSESSMENT_INVITATION">Assessment invitation</option>
+                    <option value="REJECTION">Rejection</option>
+                </select>
+                <label>Custom Message</label>
+                <textarea id="customMessage"></textarea>
+                <button type="submit">Send Email</button>
+            </form>
+            <p id="email-message"></p>
+        </div>
+    </div>
+
+</div>
+<script src="/js/app.js"></script>
+<script th:inline="javascript">
+    requireAuth();
+    const jobId = /*[[${jobId}]]*/ 1;
+
+    // --- Tabs ---
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(p => p.hidden = true);
+            btn.classList.add('active');
+            document.getElementById(btn.dataset.tab).hidden = false;
+        });
+    });
+
+    // --- Structured JD rendering helpers ---
+    function splitItems(text) {
+        if (!text) return [];
+        return text.split(/\\r?\\n|,/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function renderParagraphs(elId, text, emptyText) {
+        const el = document.getElementById(elId);
+        el.innerHTML = '';
+        const paragraphs = (text || '').split(/\\r?\\n+/).map(s => s.trim()).filter(Boolean);
+        if (paragraphs.length === 0) {
+            el.innerHTML = '<p class="muted">' + emptyText + '</p>';
+            return;
+        }
+        paragraphs.forEach(p => {
+            const para = document.createElement('p');
+            para.textContent = p;
+            el.appendChild(para);
+        });
+    }
+
+    function renderBulletList(elId, text, emptyText) {
+        const el = document.getElementById(elId);
+        el.innerHTML = '';
+        const items = splitItems(text);
+        if (items.length === 0) {
+            el.innerHTML = '<p class="muted">' + emptyText + '</p>';
+            return;
+        }
+        const ul = document.createElement('ul');
+        items.forEach(i => {
+            const li = document.createElement('li');
+            li.textContent = i;
+            ul.appendChild(li);
+        });
+        el.appendChild(ul);
+    }
+
+    function renderChips(elId, text, emptyText) {
+        const el = document.getElementById(elId);
+        el.innerHTML = '';
+        const items = splitItems(text);
+        if (items.length === 0) {
+            el.innerHTML = '<p class="muted">' + emptyText + '</p>';
+            return;
+        }
+        items.forEach(i => {
+            const span = document.createElement('span');
+            span.className = 'chip';
+            span.textContent = i;
+            el.appendChild(span);
+        });
+    }
+
+    async function loadJob() {
+        const job = await api('/api/job-descriptions/' + jobId);
+        document.getElementById('jd-title').textContent = job.title;
+        document.getElementById('jd-meta').innerHTML =
+            (job.department || 'No department') + ' &middot; ' +
+            (job.location || 'No location') + ' &middot; ' +
+            'Min. experience: ' + (job.minimumExperience ?? '-') + ' yrs &middot; ' +
+            (job.employmentType || '-') + ' &middot; ' +
+            '<span class="badge ' + (job.status === 'ACTIVE' ? 'selected' : 'rejected') + '">' + job.status + '</span>';
+        renderParagraphs('jd-description', job.description, 'No description provided.');
+        renderChips('jd-required-skills', job.requiredSkills, 'None specified.');
+        renderChips('jd-preferred-skills', job.preferredSkills, 'None specified.');
+        renderBulletList('jd-responsibilities', job.responsibilities, 'None specified.');
+    }
+
+    async function recordDecision(candidateId, decision) {
+        try {
+            await apiJson('/api/candidates/' + candidateId + '/decision', 'PUT', { jobDescriptionId: jobId, decision });
+            loadCandidates();
+        } catch (err) {
+            alert('Could not record decision: ' + err.message);
+        }
+    }
+
+    async function loadCandidates() {
+        const candidates = await api('/api/job-descriptions/' + jobId + '/candidates');
+        const tbody = document.querySelector('#candidates-table tbody');
+        tbody.innerHTML = '';
+        candidates.forEach(c => {
+            const alreadyScreened = c.latestMatchPercentage != null;
+            const tr = document.createElement('tr');
+            tr.innerHTML = '<td>' + c.name + ' (#' + c.candidateId + ')</td><td>' + c.email + '</td>' +
+                '<td>' + (alreadyScreened ? c.latestMatchPercentage + '%' : '-') + '</td>' +
+                '<td>' + (c.aiRecommendation || '-') + '</td>' +
+                '<td><span class="badge ' + decisionBadgeClass(c.recruiterDecision) + '">' + (c.recruiterDecision || 'PENDING_REVIEW') + '</span></td>' +
+                '<td>' + (alreadyScreened
+                    ? '<button data-id="' + c.candidateId + '" class="screen-btn secondary" disabled title="Already screened - re-upload the resume to re-screen">Screened</button>'
+                    : '<button data-id="' + c.candidateId + '" class="screen-btn secondary">Screen</button>') +
+                ' <button data-id="' + c.candidateId + '" data-decision="SELECTED" class="decision-btn secondary">Select</button>' +
+                ' <button data-id="' + c.candidateId + '" data-decision="HOLD" class="decision-btn secondary">Hold</button>' +
+                ' <button data-id="' + c.candidateId + '" data-decision="REJECTED" class="decision-btn danger">Reject</button></td>';
+            tbody.appendChild(tr);
+        });
+        // Once a candidate has a screening result, screening them again is
+        // not offered here - AI screening isn't repeated on demand per
+        // candidate; a fresh evaluation only happens if their resume is
+        // re-uploaded (which clears their cached/stored result for this JD).
+        tbody.querySelectorAll('.screen-btn:not([disabled])').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                btn.disabled = true;
+                btn.textContent = 'Screening...';
+                try {
+                    await api('/api/candidates/' + btn.dataset.id + '/screen?jobDescriptionId=' + jobId, { method: 'POST' });
+                    loadCandidates();
+                } catch (err) {
+                    alert('Screening failed: ' + err.message);
+                    btn.disabled = false;
+                    btn.textContent = 'Screen';
+                }
+            });
+        });
+        tbody.querySelectorAll('.decision-btn').forEach(btn => {
+            btn.addEventListener('click', () => recordDecision(btn.dataset.id, btn.dataset.decision));
+        });
+    }
+
+    function decisionBadgeClass(decision) {
+        if (decision === 'SELECTED') return 'selected';
+        if (decision === 'REJECTED') return 'rejected';
+        if (decision === 'HOLD') return 'other';
+        return '';
+    }
+
+    // Upload one or many resumes through the same flow - name/email/phone
+    // are auto-detected from each resume's text server-side either way.
+    // The upload endpoint returns a ScreeningBatch id immediately (status
+    // PENDING) rather than blocking until every resume is processed - the
+    // BlockingQueue/worker-pool/CountDownLatch pipeline runs in the
+    // background, and this polls GET /api/screenings/{id} for progress.
+    let resumeFilesSelected = [];
+    document.getElementById('resumeFiles').addEventListener('change', (e) => {
+        resumeFilesSelected = Array.from(e.target.files);
+        document.getElementById('upload-submit').disabled = resumeFilesSelected.length === 0;
+    });
+
+    function describeBatch(batch) {
+        return 'Batch #' + batch.id + ': ' + batch.status + ' - ' +
+            batch.processedResumes + '/' + batch.totalResumes + ' processed ' +
+            '(' + batch.successfulResumes + ' succeeded, ' + batch.failedResumes + ' failed)';
+    }
+
+    async function pollBatchUntilDone(batchId, resultEl) {
+        const terminal = ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED'];
+        for (;;) {
+            const batch = await api('/api/screenings/' + batchId);
+            resultEl.textContent = describeBatch(batch);
+            if (terminal.includes(batch.status)) {
+                return batch;
+            }
+            await new Promise(resolve => setTimeout(resolve, 2000));
+        }
+    }
+
+    document.getElementById('upload-submit').addEventListener('click', async () => {
+        const btn = document.getElementById('upload-submit');
+        const resultEl = document.getElementById('upload-result');
+        const form = new FormData();
+        resumeFilesSelected.forEach(file => form.append('resumes', file));
+
+        btn.disabled = true;
+        resultEl.textContent = 'Submitting batch...';
+        try {
+            const batch = await api('/api/job-descriptions/' + jobId + '/candidates/bulk', { method: 'POST', body: form });
+            resultEl.textContent = describeBatch(batch);
+            document.getElementById('resumeFiles').value = '';
+            resumeFilesSelected = [];
+            await pollBatchUntilDone(batch.id, resultEl);
+            loadCandidates();
+        } catch (err) {
+            resultEl.textContent = 'Upload failed: ' + err.message;
+        } finally {
+            btn.disabled = resumeFilesSelected.length === 0;
+        }
+    });
+
+    function renderRanking(ranked) {
+        const tbody = document.querySelector('#ranking-table tbody');
+        tbody.innerHTML = '';
+        ranked.forEach(r => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = '<td>' + r.rank + '</td><td>' + r.candidateName + '</td><td>' + r.matchPercentage + '%</td><td>' + (r.aiRecommendation || '-') + '</td><td>' + (r.summary || '') + '</td>';
+            tbody.appendChild(tr);
+        });
+    }
+
+    document.getElementById('screen-all-btn').addEventListener('click', async () => {
+        const btn = document.getElementById('screen-all-btn');
+        const status = document.getElementById('screen-all-status');
+        btn.disabled = true;
+        status.textContent = 'Screening every applicant not yet screened - this may take a moment...';
+        try {
+            const ranked = await api('/api/job-descriptions/' + jobId + '/screening/screen-all', { method: 'POST' });
+            renderRanking(ranked);
+            status.textContent = 'Screened ' + ranked.length + ' candidate(s).';
+            loadCandidates();
+        } catch (err) {
+            status.textContent = 'Failed: ' + err.message;
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    function renderReportsList(reports) {
+        const list = document.getElementById('reports-list');
+        list.innerHTML = '';
+        if (reports.length === 0) {
+            list.innerHTML = '<li class="muted">No reports generated yet.</li>';
+            return;
+        }
+        reports.forEach(r => {
+            const li = document.createElement('li');
+            li.textContent = r.candidateName + ' - ' + r.matchPercentage + '% ';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'secondary';
+            btn.textContent = 'Download PDF';
+            btn.style.marginTop = '0';
+            btn.style.marginLeft = '8px';
+            btn.addEventListener('click', async () => {
+                btn.disabled = true;
+                const originalText = btn.textContent;
+                btn.textContent = 'Downloading...';
+                try {
+                    await downloadBlobFile(
+                        '/api/reports/' + r.id + '/download',
+                        r.candidateName.replace(/[^a-z0-9]+/gi, '_') + '-report.pdf');
+                } catch (err) {
+                    alert('Download failed: ' + err.message);
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                }
+            });
+            li.appendChild(btn);
+            list.appendChild(li);
+        });
+    }
+
+    async function loadReports() {
+        const reports = await api('/api/job-descriptions/' + jobId + '/reports');
+        renderReportsList(reports);
+    }
+
+    document.getElementById('topn-btn').addEventListener('click', async () => {
+        const topN = parseInt(document.getElementById('topN').value || '1', 10);
+        const reports = await apiJson('/api/job-descriptions/' + jobId + '/top-n', 'POST', { topN });
+        renderReportsList(reports);
+    });
+
+    function renderCategorization(result) {
+        const div = document.getElementById('categorization-result');
+        function decisionButtons(candidateId) {
+            return '<span class="decision-actions">' +
+                '<button type="button" class="secondary decision-btn" data-candidate-id="' + candidateId + '" data-decision="SELECTED">Select</button>' +
+                '<button type="button" class="secondary decision-btn" data-candidate-id="' + candidateId + '" data-decision="HOLD">Hold</button>' +
+                '<button type="button" class="secondary decision-btn" data-candidate-id="' + candidateId + '" data-decision="REJECTED">Reject</button>' +
+                '</span>';
+        }
+        function renderColumn(title, items, cls) {
+            let html = '<div class="category-column"><h4>' + title + ' (' + items.length + ')</h4>';
+            if (items.length === 0) {
+                html += '<p class="muted">None.</p>';
+            } else {
+                html += '<ul>';
+                items.forEach(i => {
+                    if (i.explanation) {
+                        html += '<li><span class="badge ' + cls + '">' + i.originalMatchPercentage + '%</span>' +
+                            '<span class="candidate-name">' + i.candidateName + '</span>' +
+                            '<span class="explanation">' + i.explanation + '</span>' +
+                            decisionButtons(i.candidateId) + '</li>';
+                    } else {
+                        html += '<li><span class="badge ' + cls + '">' + i.matchPercentage + '%</span>' +
+                            '<span class="candidate-name">' + i.candidateName + '</span>' +
+                            (i.aiRecommendation ? '<span class="explanation">AI: ' + i.aiRecommendation + '</span>' : '') +
+                            decisionButtons(i.candidateId) + '</li>';
+                    }
+                });
+                html += '</ul>';
+            }
+            return html + '</div>';
+        }
+        div.innerHTML =
+            '<p class="muted">Selection threshold: ' + result.selectionThreshold + '%</p>' +
+            '<p class="muted">AI recommendation and ranking are a screening aid only - use the buttons below to record your own decision per candidate.</p>' +
+            '<div class="category-columns">' +
+            renderColumn('Selected', result.selected, 'selected') +
+            renderColumn('Other Job Match', result.otherJobMatches, 'other') +
+            renderColumn('Rejected', result.rejected, 'rejected') +
+            '</div>';
+        div.querySelectorAll('.decision-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                btn.disabled = true;
+                await recordDecision(parseInt(btn.dataset.candidateId, 10), btn.dataset.decision);
+                await loadCategorization();
+            });
+        });
+    }
+
+    async function loadCategorization() {
+        const result = await api('/api/job-descriptions/' + jobId + '/categorization');
+        renderCategorization(result);
+    }
+
+    document.getElementById('categorize-btn').addEventListener('click', loadCategorization);
+
+    document.getElementById('email-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+            candidateId: parseInt(document.getElementById('emailCandidateId').value, 10),
+            jobDescriptionId: jobId,
+            emailType: document.getElementById('emailType').value,
+            customMessage: document.getElementById('customMessage').value
+        };
+        try {
+            const res = await apiJson('/api/emails', 'POST', payload);
+            document.getElementById('email-message').className = res.status === 'SENT' ? 'success' : 'error';
+            document.getElementById('email-message').textContent = 'Status: ' + res.status + (res.errorMessage ? (' - ' + res.errorMessage) : '');
+        } catch (err) {
+            document.getElementById('email-message').className = 'error';
+            document.getElementById('email-message').textContent = err.message;
+        }
+    });
+
+    loadJob();
+    loadCandidates();
+    loadReports();
+    loadCategorization();
+</script>
+</body>
+</html>

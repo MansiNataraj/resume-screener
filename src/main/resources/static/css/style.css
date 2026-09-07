@@ -1,0 +1,273 @@
+/* AI Recruitment Platform - dark theme (dark mode only, no light variant) */
+
+:root {
+    --bg: #0f1115;
+    --bg-elevated: #161922;
+    --bg-elevated-2: #1c202b;
+    --border: #2a2f3d;
+    --border-soft: #232733;
+    --text: #e8eaed;
+    --text-muted: #9aa0ac;
+    --text-faint: #6b7280;
+    --accent: #5b8cff;
+    --accent-hover: #7ba0ff;
+    --accent-text: #0b1020;
+    --danger: #f36a6a;
+    --danger-bg: rgba(243, 106, 106, 0.12);
+    --success: #4ade80;
+    --success-bg: rgba(74, 222, 128, 0.12);
+    --warning: #f5c451;
+    --warning-bg: rgba(245, 196, 81, 0.12);
+    --radius: 10px;
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+* { box-sizing: border-box; }
+
+html { color-scheme: dark; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--accent); }
+a:hover { color: var(--accent-hover); }
+
+/* --- Nav --- */
+nav {
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    padding: 14px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+nav a {
+    color: var(--text-muted);
+    text-decoration: none;
+    margin-right: 20px;
+    font-weight: 600;
+    font-size: 14px;
+    transition: color 0.15s ease;
+}
+nav a:hover { color: var(--text); text-decoration: none; }
+nav > div:first-child a::before { content: "AI Recruitment Platform"; display: none; }
+
+/* --- Layout --- */
+.container { max-width: 1080px; margin: 32px auto; padding: 0 20px; }
+
+.card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+}
+
+h1, h2, h3 { margin-top: 0; color: var(--text); font-weight: 700; letter-spacing: -0.01em; }
+h1 { font-size: 26px; }
+h2 { font-size: 19px; }
+h3 { font-size: 16px; }
+
+p { color: var(--text-muted); }
+
+/* --- Tables --- */
+table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 14px;
+}
+th {
+    background: var(--bg-elevated-2);
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+}
+tbody tr { transition: background 0.12s ease; }
+tbody tr:hover { background: var(--bg-elevated-2); }
+tbody tr:last-child td { border-bottom: none; }
+
+/* --- Forms --- */
+label { display: block; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+input, textarea, select {
+    width: 100%;
+    padding: 10px 12px;
+    margin-top: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+    color: var(--text);
+    font-family: inherit;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+input::placeholder, textarea::placeholder { color: var(--text-faint); }
+input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.2);
+}
+textarea { min-height: 80px; resize: vertical; }
+input[type="file"] { padding: 8px; cursor: pointer; }
+input[type="checkbox"] { width: auto; margin-top: 0; vertical-align: middle; }
+
+/* --- Buttons --- */
+button {
+    margin-top: 16px;
+    padding: 10px 20px;
+    background: var(--accent);
+    color: var(--accent-text);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background 0.15s ease, transform 0.05s ease, opacity 0.15s ease;
+}
+button:hover { background: var(--accent-hover); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.secondary { background: var(--bg-elevated-2); color: var(--text); border: 1px solid var(--border); }
+button.secondary:hover { background: var(--border-soft); }
+button.danger { background: var(--danger); color: #1a0505; }
+button.danger:hover { background: #ff8080; }
+
+/* Buttons rendered inside links on the landing page */
+a button { pointer-events: none; }
+
+/* --- Badges --- */
+.badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+.badge.selected { background: var(--success-bg); color: var(--success); }
+.badge.rejected { background: var(--danger-bg); color: var(--danger); }
+.badge.other { background: var(--warning-bg); color: var(--warning); }
+
+/* --- Status text --- */
+.error {
+    color: var(--danger);
+    background: var(--danger-bg);
+    border: 1px solid rgba(243, 106, 106, 0.25);
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-top: 12px;
+    font-size: 14px;
+}
+.success {
+    color: var(--success);
+    background: var(--success-bg);
+    border: 1px solid rgba(74, 222, 128, 0.25);
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-top: 12px;
+    font-size: 14px;
+}
+.error:empty, .success:empty { display: none; }
+.muted { color: var(--text-faint); font-size: 13px; }
+
+/* --- Layout helpers --- */
+.flex { display: flex; gap: 20px; flex-wrap: wrap; }
+.flex > div { flex: 1; min-width: 280px; }
+
+/* --- Categorization columns --- */
+.category-columns {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 12px;
+}
+@media (max-width: 900px) {
+    .category-columns { grid-template-columns: 1fr; }
+}
+.category-column {
+    background: var(--bg-elevated-2);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    padding: 16px;
+}
+.category-column h4 {
+    margin: 0 0 12px;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+.category-column ul { list-style: none; margin: 0; padding: 0; }
+.category-column li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 14px;
+}
+.category-column li:last-child { border-bottom: none; }
+.category-column .candidate-name { font-weight: 600; display: block; margin-top: 4px; }
+.category-column .explanation { color: var(--text-muted); font-size: 13px; display: block; margin-top: 2px; }
+.decision-actions { display: block; margin-top: 6px; }
+.decision-actions .decision-btn {
+    font-size: 12px;
+    padding: 4px 8px;
+    margin: 0 6px 0 0;
+    width: auto;
+}
+
+/* --- Tabs (job-detail page) --- */
+.tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+}
+.tab-btn {
+    margin-top: 0;
+    background: transparent;
+    color: var(--text-muted);
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 10px 18px;
+    font-weight: 600;
+}
+.tab-btn:hover { background: var(--bg-elevated-2); color: var(--text); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: transparent; }
+.tab-panel[hidden] { display: none; }
+
+/* --- Chips (skills lists) --- */
+.chip-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.chip {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--bg-elevated-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 13px;
+}
+
+/* --- Landing / auth pages --- */
+.auth-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+.auth-page .container { margin: 0; width: 100%; max-width: 420px; }
+.auth-page .card { padding: 32px; }
+
+/* Scrollbar - subtle, dark-consistent (WebKit) */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-faint); }

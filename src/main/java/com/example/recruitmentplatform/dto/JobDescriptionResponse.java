@@ -12,7 +12,12 @@ public record JobDescriptionResponse(
         String department,
         String description,
         String requiredSkills,
+        String preferredSkills,
+        String responsibilities,
         Integer minimumExperience,
+        String location,
+        String employmentType,
+        String status,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {

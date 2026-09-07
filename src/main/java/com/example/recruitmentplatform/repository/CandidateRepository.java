@@ -1,12 +1,11 @@
 package com.example.recruitmentplatform.repository;
 
-import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.example.recruitmentplatform.entity.Candidate;
 
 public interface CandidateRepository extends JpaRepository<Candidate, Long> {
-
-    List<Candidate> findByJobDescriptionId(Long jobDescriptionId);
+    Optional<Candidate> findByEmail(String email);
 }
