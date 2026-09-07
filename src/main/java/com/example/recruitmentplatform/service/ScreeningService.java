@@ -75,6 +75,20 @@ public class ScreeningService {
     }
 
     /**
+     * Pure read - returns a persisted result if one exists, never triggers
+     * an AI call. This is what ranking/categorization use to stay
+     * read-only: viewing a job's Candidates or Categorization tab must
+     * never silently screen anyone. Only an explicit action (the Screen
+     * button, "Screen All", or an upload's own screening step - none of
+     * which exist anymore at upload time) should ever call the AI.
+     */
+    public Optional<ScreeningResponse> getExistingResult(Long candidateId, Long jobDescriptionId) {
+        return screeningResultRepository
+                .findFirstByCandidateIdAndJobDescriptionIdOrderByScreenedAtDesc(candidateId, jobDescriptionId)
+                .map(this::toResponse);
+    }
+
+    /**
      * Used by bulk processing - screens and persists without going through
      * the @Cacheable proxy (self-invocation from within the same bean
      * wouldn't apply the proxy/cache anyway), but still keeps the same

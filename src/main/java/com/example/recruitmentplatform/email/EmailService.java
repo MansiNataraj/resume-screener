@@ -2,6 +2,7 @@ package com.example.recruitmentplatform.email;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +17,7 @@ import com.example.recruitmentplatform.audit.AuditService;
 import com.example.recruitmentplatform.audit.Audited;
 import com.example.recruitmentplatform.dto.BulkEmailRequest;
 import com.example.recruitmentplatform.dto.EmailLogResponse;
+import com.example.recruitmentplatform.dto.OtherJobMatchResponse;
 import com.example.recruitmentplatform.entity.AuditAction;
 import com.example.recruitmentplatform.dto.EmailRequest;
 import com.example.recruitmentplatform.entity.Candidate;
@@ -29,6 +31,7 @@ import com.example.recruitmentplatform.repository.EmailLogRepository;
 import com.example.recruitmentplatform.security.CurrentUserService;
 import com.example.recruitmentplatform.service.CandidateService;
 import com.example.recruitmentplatform.service.JobDescriptionService;
+import com.example.recruitmentplatform.service.RankingService;
 
 /**
  * Sends recruiter-triggered emails to candidates and logs every attempt.
@@ -51,6 +54,7 @@ public class EmailService {
     private final CandidateJobApplicationRepository applicationRepository;
     private final AuditService auditService;
     private final CurrentUserService currentUserService;
+    private final RankingService rankingService;
     private final String fromAddress;
 
     public EmailService(
@@ -61,6 +65,7 @@ public class EmailService {
             CandidateJobApplicationRepository applicationRepository,
             AuditService auditService,
             CurrentUserService currentUserService,
+            RankingService rankingService,
             @Value("${app.mail.from:recruiting@example.com}") String fromAddress) {
         this.mailSender = mailSender;
         this.emailLogRepository = emailLogRepository;
@@ -69,6 +74,7 @@ public class EmailService {
         this.applicationRepository = applicationRepository;
         this.auditService = auditService;
         this.currentUserService = currentUserService;
+        this.rankingService = rankingService;
         this.fromAddress = fromAddress;
     }
 
@@ -101,10 +107,12 @@ public class EmailService {
         }
 
         long sent = results.stream().filter(r -> "SENT".equals(r.status())).count();
+        long alreadySent = results.stream().filter(r -> "ALREADY_SENT".equals(r.status())).count();
+        long failed = results.size() - sent - alreadySent;
         auditService.record(currentUserService.getCurrentUserEmailOrNull(), AuditAction.EMAIL_SENT,
                 "JOB_DESCRIPTION", request.jobDescriptionId(),
                 "Bulk-sent " + request.emailType() + " email to " + results.size() + " candidate(s) ("
-                        + sent + " succeeded, " + (results.size() - sent) + " failed)");
+                        + sent + " sent, " + alreadySent + " already sent previously, " + failed + " failed)");
 
         return results;
     }
@@ -123,11 +131,34 @@ public class EmailService {
                 ? jobDescriptionService.getJobDescriptionEntity(request.jobDescriptionId())
                 : null;
 
-        String subject = buildSubject(emailType, jobDescription);
-        String body = buildBody(emailType, candidate, jobDescription, request.customMessage());
+        // Never send the same kind of email to the same candidate about the
+        // same job twice - this is what makes re-running "Email a Category"
+        // safe to click again later without spamming everyone who already
+        // got that message. Only checked when we actually have a job to
+        // scope the check to; an email sent with no jobDescriptionId can't
+        // be deduped this way and always goes through.
+        if (jobDescription != null && emailLogRepository.existsByCandidateIdAndJobDescription_IdAndEmailTypeAndStatus(
+                candidate.getId(), jobDescription.getId(), emailType, EmailStatus.SENT)) {
+            log.info("Skipping {} email to candidate {} for job {} - already sent previously",
+                    emailType, candidate.getId(), jobDescription.getId());
+            return alreadySentResponse(candidate, emailType);
+        }
+
+        // An ALTERNATIVE_ROLE_SUGGESTION email is only meaningful if it
+        // names the actual alternative role - look up the specific match
+        // for this candidate/job pair (the same data the Categorization
+        // tab's Hold column tags candidates with) so the email can say so
+        // by name instead of speaking generically.
+        Optional<OtherJobMatchResponse> otherJobMatch = (emailType == EmailType.ALTERNATIVE_ROLE_SUGGESTION && jobDescription != null)
+                ? rankingService.findOtherJobMatch(jobDescription.getId(), candidate.getId())
+                : Optional.empty();
+
+        String subject = buildSubject(emailType, jobDescription, otherJobMatch);
+        String body = buildBody(emailType, candidate, jobDescription, request.customMessage(), otherJobMatch);
 
         EmailLog emailLog = new EmailLog();
         emailLog.setCandidate(candidate);
+        emailLog.setJobDescription(jobDescription);
         emailLog.setRecipientEmail(candidate.getEmail());
         emailLog.setEmailType(emailType);
         emailLog.setSubject(subject);
@@ -148,7 +179,46 @@ public class EmailService {
         }
 
         EmailLog saved = emailLogRepository.save(emailLog);
+
+        // Once the alternative-role email has actually gone out, actually
+        // MOVE the candidate: apply them to the alternative job (same as if
+        // their resume had been uploaded against it directly), then remove
+        // their application to the original job so they stop showing up in
+        // its Candidates/Categorization views entirely - they belong to
+        // the new role now, not both at once. Their screening result and
+        // any past email history for the original job are left alone
+        // (harmless leftover data, no FK back to the application row), only
+        // the application link itself - the thing that actually makes them
+        // appear as an applicant - is removed.
+        if (saved.getStatus() == EmailStatus.SENT && otherJobMatch.isPresent()) {
+            JobDescription alternativeJob = jobDescriptionService.getJobDescriptionEntity(
+                    otherJobMatch.get().alternativeJobDescriptionId());
+            candidateService.ensureApplication(candidate, alternativeJob);
+            log.info("Moved candidate {} onto job {} (\"{}\") after sending the alternative-role email",
+                    candidate.getId(), alternativeJob.getId(), alternativeJob.getTitle());
+
+            applicationRepository.findByCandidateIdAndJobDescriptionId(candidate.getId(), jobDescription.getId())
+                    .ifPresent(originalApplication -> {
+                        applicationRepository.delete(originalApplication);
+                        log.info("Removed candidate {} from job {} (\"{}\") - they were moved to job {} instead",
+                                candidate.getId(), jobDescription.getId(), jobDescription.getTitle(), alternativeJob.getId());
+                    });
+        }
+
         return toResponse(saved);
+    }
+
+    private EmailLogResponse alreadySentResponse(Candidate candidate, EmailType emailType) {
+        return new EmailLogResponse(
+                null,
+                candidate.getId(),
+                candidate.getEmail(),
+                emailType.name(),
+                null,
+                "ALREADY_SENT",
+                null,
+                null
+        );
     }
 
     private EmailType resolveEmailType(String value) {
@@ -159,18 +229,21 @@ public class EmailService {
         }
     }
 
-    private String buildSubject(EmailType type, JobDescription jobDescription) {
+    private String buildSubject(EmailType type, JobDescription jobDescription, Optional<OtherJobMatchResponse> otherJobMatch) {
         String jobTitle = jobDescription != null ? jobDescription.getTitle() : "our open role";
         return switch (type) {
             case SELECTED_CANDIDATE -> "You've been selected to move forward - " + jobTitle;
             case NEXT_STAGE_INVITATION -> "Next steps in your application - " + jobTitle;
-            case ALTERNATIVE_ROLE_SUGGESTION -> "A role that might be a great fit for you";
+            case ALTERNATIVE_ROLE_SUGGESTION -> otherJobMatch
+                    .map(m -> "You've been shortlisted for " + m.alternativeJobTitle())
+                    .orElse("A role that might be a great fit for you");
             case ASSESSMENT_INVITATION -> "Assessment invitation - " + jobTitle;
             case REJECTION -> "Update on your application - " + jobTitle;
         };
     }
 
-    private String buildBody(EmailType type, Candidate candidate, JobDescription jobDescription, String customMessage) {
+    private String buildBody(EmailType type, Candidate candidate, JobDescription jobDescription,
+                              String customMessage, Optional<OtherJobMatchResponse> otherJobMatch) {
         String jobTitle = jobDescription != null ? jobDescription.getTitle() : "the role you applied for";
         StringBuilder body = new StringBuilder("Hi " + candidate.getName() + ",\n\n");
 
@@ -179,8 +252,18 @@ public class EmailService {
                     .append(jobTitle).append(". Our team will be in touch shortly with next steps.");
             case NEXT_STAGE_INVITATION -> body.append("We'd like to invite you to the next stage of the process for ")
                     .append(jobTitle).append(".");
-            case ALTERNATIVE_ROLE_SUGGESTION -> body.append("We found another position that may be a better fit ")
-                    .append("for your profile than the one you applied for. Would you be interested in discussing it?");
+            case ALTERNATIVE_ROLE_SUGGESTION -> {
+                if (otherJobMatch.isPresent()) {
+                    body.append("Great news! While reviewing your application for ").append(jobTitle)
+                            .append(", we found that your resume has been shortlisted for our ")
+                            .append(otherJobMatch.get().alternativeJobTitle())
+                            .append(" role instead - it looks like an even better match for your profile. ")
+                            .append("You will be receiving a separate email shortly with more details about the next steps for this role.");
+                } else {
+                    body.append("We found another position that may be a better fit ")
+                            .append("for your profile than the one you applied for. Would you be interested in discussing it?");
+                }
+            }
             case ASSESSMENT_INVITATION -> body.append("As the next step for ").append(jobTitle)
                     .append(", please complete the assessment we'll be sending separately.");
             case REJECTION -> body.append("Thank you for applying for ").append(jobTitle)

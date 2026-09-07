@@ -3,6 +3,7 @@ package com.example.recruitmentplatform.service;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -60,16 +61,20 @@ public class RankingService {
     }
 
     /**
-     * Ranks every candidate who applied to this JD, from highest to lowest
-     * match percentage. Screens any applicant who hasn't been screened yet
-     * (that AI call is unavoidable to know their score at all), but never
-     * generates a report - that's a separate, explicit step.
+     * Ranks every ALREADY-screened candidate who applied to this JD, from
+     * highest to lowest match percentage. Deliberately read-only - a
+     * candidate with no screening result yet is simply left out of the
+     * list rather than being screened on the spot, so opening the
+     * Candidates/Ranking/Categorization views can never trigger a paid AI
+     * call. Screening only ever happens through an explicit action: the
+     * per-candidate Screen button, or "Screen All" (see screenAllAndRank).
      */
     public List<RankedCandidateResponse> rankCandidates(Long jobDescriptionId) {
         List<CandidateJobApplication> applications = applicationRepository.findByJobDescriptionId(jobDescriptionId);
 
         List<ScreeningResponse> screenings = applications.stream()
-                .map(app -> screeningService.getOrCreateScreeningResult(app.getCandidate().getId(), jobDescriptionId))
+                .map(app -> screeningService.getExistingResult(app.getCandidate().getId(), jobDescriptionId))
+                .flatMap(Optional::stream)
                 .sorted(Comparator.comparing(ScreeningResponse::matchPercentage).reversed())
                 .toList();
 
@@ -90,6 +95,20 @@ public class RankingService {
                     s.matchPercentage(), s.summary(), s.recommendation()));
         }
         return ranked;
+    }
+
+    /**
+     * The explicit, recruiter-triggered counterpart to rankCandidates:
+     * screens every applicant who doesn't already have a result for this
+     * JD (the one place that AI cost is deliberately paid up front), then
+     * returns everyone ranked. Backs the "Screen All Candidates" button -
+     * the only bulk-screening action left now that upload no longer
+     * screens automatically.
+     */
+    public List<RankedCandidateResponse> screenAllAndRank(Long jobDescriptionId) {
+        List<CandidateJobApplication> applications = applicationRepository.findByJobDescriptionId(jobDescriptionId);
+        applications.forEach(app -> screeningService.screenIfNeeded(app.getCandidate().getId(), jobDescriptionId));
+        return rankCandidates(jobDescriptionId);
     }
 
     /**
@@ -148,6 +167,28 @@ public class RankingService {
         return new CategorizedCandidatesResponse(jobDescriptionId, matchThreshold, selected, rejected, otherJobMatches);
     }
 
+    /**
+     * Looks up the specific "other job match" (if any) for one candidate on
+     * one job description - used by EmailService so an
+     * ALTERNATIVE_ROLE_SUGGESTION email can name the actual alternative
+     * role instead of speaking generically, and so the candidate can be
+     * automatically applied to that role once the email goes out.
+     */
+    public Optional<OtherJobMatchResponse> findOtherJobMatch(Long jobDescriptionId, Long candidateId) {
+        return categorizeCandidates(jobDescriptionId).otherJobMatches().stream()
+                .filter(m -> m.candidateId().equals(candidateId))
+                .findFirst();
+    }
+
+    // Actively screens the candidate against every other ACTIVE job to see
+    // if one fits meaningfully better - this is the one deliberate
+    // exception to "never screen without an explicit action": it only ever
+    // runs for a candidate who ALREADY has a result for the job being
+    // viewed (rankCandidates only hands findBetterMatch candidates it
+    // found via getExistingResult), so it can't fire just from an upload
+    // or from opening a job that hasn't been screened yet - it's scoped to
+    // "this candidate was already screened here, now let's see if they fit
+    // somewhere else better," which is the whole point of the feature.
     private OtherJobMatchResponse findBetterMatch(
             RankedCandidateResponse candidate, JobDescription originalJob, List<JobDescription> otherActiveJobs) {
 

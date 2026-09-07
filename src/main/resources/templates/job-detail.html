@@ -52,6 +52,7 @@
             <div style="flex: 2 1 480px;">
                 <div class="card">
                     <h3>Candidates</h3>
+                    <p id="candidates-screening-summary" class="muted"></p>
                     <div class="table-scroll">
                         <table id="candidates-table">
                             <thead><tr><th>Name</th><th>Email</th><th>Latest Match</th><th>AI Rec.</th><th>Decision</th><th></th></tr></thead>
@@ -249,16 +250,37 @@
     }
 
     async function loadCandidates() {
-        const candidates = await api('/api/job-descriptions/' + jobId + '/candidates');
+        const [candidates, categorization] = await Promise.all([
+            api('/api/job-descriptions/' + jobId + '/candidates'),
+            api('/api/job-descriptions/' + jobId + '/categorization')
+        ]);
+        const { effective } = computeEffectiveDecisions(candidates, categorization);
+
+        const waitingCount = candidates.filter(c => c.latestMatchPercentage == null).length;
+        const summaryEl = document.getElementById('candidates-screening-summary');
+        summaryEl.textContent = candidates.length === 0
+            ? ''
+            : (waitingCount === 0
+                ? 'All ' + candidates.length + ' candidate(s) have been screened.'
+                : waitingCount + ' of ' + candidates.length + ' candidate(s) waiting to be screened - press Screen on a row, or use Screen All Candidates in the Screening tab.');
+
         const tbody = document.querySelector('#candidates-table tbody');
         tbody.innerHTML = '';
         candidates.forEach(c => {
             const alreadyScreened = c.latestMatchPercentage != null;
+            // Shows the same effective status as the Categorization tab -
+            // the recruiter's explicit decision if they've made one,
+            // otherwise the automatic AI-based bucket once screened, or
+            // "Not Screened" before that. This is why it no longer just
+            // echoes the raw (and often still PENDING_REVIEW) database
+            // field once a candidate has actually been screened.
+            const status = effective.get(c.candidateId);
+            const statusLabel = status || (alreadyScreened ? 'PENDING_REVIEW' : 'NOT SCREENED');
             const tr = document.createElement('tr');
             tr.innerHTML = '<td>' + c.name + ' (#' + c.candidateId + ')</td><td>' + c.email + '</td>' +
                 '<td>' + (alreadyScreened ? c.latestMatchPercentage + '%' : '-') + '</td>' +
                 '<td>' + (c.aiRecommendation || '-') + '</td>' +
-                '<td><span class="badge ' + decisionBadgeClass(c.recruiterDecision) + '">' + (c.recruiterDecision || 'PENDING_REVIEW') + '</span></td>' +
+                '<td><span class="badge ' + decisionBadgeClass(status) + '">' + statusLabel + '</span></td>' +
                 '<td>' + (alreadyScreened
                     ? '<button data-id="' + c.candidateId + '" class="screen-btn secondary" disabled title="Already screened - re-upload the resume to re-screen">Screened</button>'
                     : '<button data-id="' + c.candidateId + '" class="screen-btn secondary">Screen</button>') + '</td>';
@@ -423,17 +445,42 @@
         renderReportsList(reports);
     });
 
-    // The Categorization tab auto-sorts every screened candidate into
-    // Selected / Hold / Rejected based on the AI's match-score metrics -
-    // no candidate sits in an unsorted "pending" bucket. A candidate who
-    // isn't a fit for THIS job but scores well for a different open job
-    // (an "other job match") is placed in Hold rather than Rejected, since
-    // they're still worth keeping around.
-    //
-    // The recruiter can always override the automatic placement with the
-    // Select/Hold/Reject buttons - once they do, that explicit decision
-    // wins over the AI's bucket for that candidate until they change it
-    // again or the resume is re-screened.
+    // The Categorization tab (and the Candidates table's Decision column)
+    // both show the same "effective" status per candidate: their explicit
+    // recruiter decision if they have one, otherwise an automatic bucket
+    // from the AI's match-score metrics - Selected / Hold / Rejected, with
+    // "other job match" candidates placed in Hold - or null if they
+    // haven't been screened yet at all, since there's no metric to sort
+    // them by. The recruiter can always override the automatic placement
+    // with the Select/Hold/Reject buttons; once they do, that explicit
+    // decision wins until they change it again or the resume is
+    // re-screened.
+    function computeEffectiveDecisions(candidates, categorization) {
+        const selectedIds = new Set((categorization.selected || []).map(i => i.candidateId));
+        const rejectedIds = new Set((categorization.rejected || []).map(i => i.candidateId));
+        const otherJobMatchByCandidateId = new Map(
+            (categorization.otherJobMatches || []).map(m => [m.candidateId, m]));
+
+        const effective = new Map();
+        candidates.forEach(c => {
+            const explicitDecision = c.recruiterDecision && c.recruiterDecision !== 'PENDING_REVIEW'
+                ? c.recruiterDecision : null;
+            if (explicitDecision) {
+                effective.set(c.candidateId, explicitDecision);
+            } else if (otherJobMatchByCandidateId.has(c.candidateId)) {
+                effective.set(c.candidateId, 'HOLD');
+            } else if (selectedIds.has(c.candidateId)) {
+                effective.set(c.candidateId, 'SELECTED');
+            } else if (rejectedIds.has(c.candidateId)) {
+                effective.set(c.candidateId, 'REJECTED');
+            } else {
+                effective.set(c.candidateId, null); // not yet screened - no metric to sort by
+            }
+        });
+
+        return { effective, otherJobMatchByCandidateId };
+    }
+
     // Remembers the candidate ids currently shown in each column, so
     // "Email a Category" can send to a whole column without recomputing
     // (or re-fetching) the bucketing logic itself.
@@ -441,11 +488,7 @@
 
     function renderCategorization(candidates, categorization) {
         const div = document.getElementById('categorization-result');
-
-        const selectedIds = new Set((categorization.selected || []).map(i => i.candidateId));
-        const rejectedIds = new Set((categorization.rejected || []).map(i => i.candidateId));
-        const otherJobMatchByCandidateId = new Map(
-            (categorization.otherJobMatches || []).map(m => [m.candidateId, m]));
+        const { effective, otherJobMatchByCandidateId } = computeEffectiveDecisions(candidates, categorization);
 
         function decisionButtons(candidateId, currentDecision) {
             function btn(decision, label) {
@@ -482,19 +525,9 @@
         const buckets = { SELECTED: [], HOLD: [], REJECTED: [] };
         const notYetScreened = [];
         candidates.forEach(c => {
-            const explicitDecision = c.recruiterDecision && c.recruiterDecision !== 'PENDING_REVIEW'
-                ? c.recruiterDecision : null;
-            if (explicitDecision) {
-                buckets[explicitDecision].push(c);
-                return;
-            }
-            // No explicit recruiter decision yet - auto-place by AI metrics.
-            if (otherJobMatchByCandidateId.has(c.candidateId)) {
-                buckets.HOLD.push(c);
-            } else if (selectedIds.has(c.candidateId)) {
-                buckets.SELECTED.push(c);
-            } else if (rejectedIds.has(c.candidateId)) {
-                buckets.REJECTED.push(c);
+            const status = effective.get(c.candidateId);
+            if (status) {
+                buckets[status].push(c);
             } else {
                 notYetScreened.push(c);
             }
@@ -559,10 +592,17 @@
         try {
             const results = await apiJson('/api/emails/bulk', 'POST', payload);
             const sent = results.filter(r => r.status === 'SENT').length;
-            const failed = results.length - sent;
+            const alreadySent = results.filter(r => r.status === 'ALREADY_SENT').length;
+            const failed = results.length - sent - alreadySent;
             msgEl.className = failed > 0 ? 'error' : 'success';
-            msgEl.textContent = 'Sent ' + sent + ' of ' + results.length + ' email(s)' +
-                (failed > 0 ? ' - ' + failed + ' failed (see server logs for details)' : '.');
+            let summary = 'Sent ' + sent + ' new email(s)';
+            if (alreadySent > 0) summary += ', ' + alreadySent + ' already sent previously (skipped)';
+            if (failed > 0) summary += ', ' + failed + ' failed (see server logs for details)';
+            msgEl.textContent = summary + '.';
+            // Category placements may have just changed (alternative-role
+            // emails move candidates onto the new job) - refresh so the
+            // columns reflect it without a manual reload.
+            loadCategorization();
         } catch (err) {
             msgEl.className = 'error';
             msgEl.textContent = err.message;

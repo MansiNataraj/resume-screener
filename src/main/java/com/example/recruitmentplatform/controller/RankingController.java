@@ -46,7 +46,7 @@ public class RankingController {
     @PostMapping("/api/job-descriptions/{jobId}/screening/screen-all")
     @PreAuthorize("hasRole('RECRUITER') and @resourceOwnershipService.isJobDescriptionOwner(#jobId, authentication)")
     public List<RankedCandidateResponse> screenAllCandidates(@PathVariable Long jobId) {
-        return rankingService.rankCandidates(jobId);
+        return rankingService.screenAllAndRank(jobId);
     }
 
     @PostMapping("/api/job-descriptions/{jobId}/top-n")

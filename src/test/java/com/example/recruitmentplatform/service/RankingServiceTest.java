@@ -95,11 +95,14 @@ class RankingServiceTest {
         when(applicationRepository.findByJobDescriptionId(1L))
                 .thenReturn(List.of(selectedCandidate, betterElsewhereCandidate, rejectedCandidate));
 
-        when(screeningService.getOrCreateScreeningResult(1L, 1L)).thenReturn(screeningResponse(1L, 1L, 80));
-        when(screeningService.getOrCreateScreeningResult(2L, 1L)).thenReturn(screeningResponse(2L, 1L, 40));
-        when(screeningService.getOrCreateScreeningResult(3L, 1L)).thenReturn(screeningResponse(3L, 1L, 30));
+        when(screeningService.getExistingResult(1L, 1L)).thenReturn(java.util.Optional.of(screeningResponse(1L, 1L, 80)));
+        when(screeningService.getExistingResult(2L, 1L)).thenReturn(java.util.Optional.of(screeningResponse(2L, 1L, 40)));
+        when(screeningService.getExistingResult(3L, 1L)).thenReturn(java.util.Optional.of(screeningResponse(3L, 1L, 30)));
 
-        // Bob matches much better (+48) against the alternative JD.
+        // Bob matches much better (+48) against the alternative JD -
+        // categorization actively screens below-threshold candidates
+        // against other active jobs to find this (the one deliberate
+        // exception to "never screen without an explicit action").
         when(screeningService.getOrCreateScreeningResult(2L, 2L)).thenReturn(screeningResponse(2L, 2L, 88));
         // Carol doesn't match the alternative JD well either.
         when(screeningService.getOrCreateScreeningResult(3L, 2L)).thenReturn(screeningResponse(3L, 2L, 20));
@@ -127,7 +130,7 @@ class RankingServiceTest {
         CandidateJobApplication candidate = applicationFor(1L, "Dana", "dana@example.com");
         when(applicationRepository.findByJobDescriptionId(1L)).thenReturn(List.of(candidate));
 
-        when(screeningService.getOrCreateScreeningResult(1L, 1L)).thenReturn(screeningResponse(1L, 1L, 60));
+        when(screeningService.getExistingResult(1L, 1L)).thenReturn(java.util.Optional.of(screeningResponse(1L, 1L, 60)));
         when(screeningService.getOrCreateScreeningResult(1L, 2L)).thenReturn(screeningResponse(1L, 2L, 62));
 
         CategorizedCandidatesResponse result = rankingService.categorizeCandidates(1L);
@@ -143,8 +146,8 @@ class RankingServiceTest {
         CandidateJobApplication high = applicationFor(2L, "High Match", "high@example.com");
 
         when(applicationRepository.findByJobDescriptionId(1L)).thenReturn(List.of(low, high));
-        when(screeningService.getOrCreateScreeningResult(1L, 1L)).thenReturn(screeningResponse(1L, 1L, 50));
-        when(screeningService.getOrCreateScreeningResult(2L, 1L)).thenReturn(screeningResponse(2L, 1L, 95));
+        when(screeningService.getExistingResult(1L, 1L)).thenReturn(java.util.Optional.of(screeningResponse(1L, 1L, 50)));
+        when(screeningService.getExistingResult(2L, 1L)).thenReturn(java.util.Optional.of(screeningResponse(2L, 1L, 95)));
 
         var ranked = rankingService.rankCandidates(1L);
 
@@ -153,5 +156,28 @@ class RankingServiceTest {
         assertEquals(1, ranked.get(0).rank());
         assertEquals("Low Match", ranked.get(1).candidateName());
         assertTrue(ranked.get(0).matchPercentage() > ranked.get(1).matchPercentage());
+    }
+
+    @Test
+    void rankCandidates_neverScreensAnyoneItself_unscreenedCandidatesAreJustLeftOut() {
+        // rankCandidates must be pure read - a candidate with no existing
+        // screening result is left out of the ranking rather than being
+        // screened on the spot. Only screenAllAndRank (the explicit
+        // "Screen All" action) is allowed to trigger new AI screenings.
+        CandidateJobApplication screened = applicationFor(1L, "Screened", "screened@example.com");
+        CandidateJobApplication notYetScreened = applicationFor(2L, "Waiting", "waiting@example.com");
+
+        when(applicationRepository.findByJobDescriptionId(1L)).thenReturn(List.of(screened, notYetScreened));
+        when(screeningService.getExistingResult(1L, 1L)).thenReturn(java.util.Optional.of(screeningResponse(1L, 1L, 70)));
+        when(screeningService.getExistingResult(2L, 1L)).thenReturn(java.util.Optional.empty());
+
+        var ranked = rankingService.rankCandidates(1L);
+
+        assertEquals(1, ranked.size());
+        assertEquals("Screened", ranked.get(0).candidateName());
+        org.mockito.Mockito.verify(screeningService, org.mockito.Mockito.never())
+                .getOrCreateScreeningResult(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
+        org.mockito.Mockito.verify(screeningService, org.mockito.Mockito.never())
+                .screenIfNeeded(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
     }
 }

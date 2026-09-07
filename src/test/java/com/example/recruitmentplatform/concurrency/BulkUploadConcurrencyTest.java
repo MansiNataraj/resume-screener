@@ -152,9 +152,9 @@ class BulkUploadConcurrencyTest {
         candidate.setEmail("test@example.com");
         when(candidateService.findOrCreateCandidate(any(), any(), any())).thenReturn(candidate);
         when(candidateService.saveResumeForCandidate(any(), any(), any(), any(), any(), any())).thenReturn(candidate);
-        when(screeningService.screenIfNeeded(anyLong(), eq(1L)))
-                .thenReturn(new ScreeningResponse(42L, 1L, 70, "ok", List.of(), List.of(), "", "", "",
-                        List.of(), List.of(), java.util.Map.of(), "GOOD_MATCH", java.time.LocalDateTime.now()));
+        // Upload no longer screens candidates itself (see BulkUploadService)
+        // - a successful item is just "stored and awaiting screening", so
+        // there's nothing to stub on screeningService here any more.
 
         BulkUploadService bulkUploadService = new BulkUploadService(
                 candidateService, jobDescriptionService, resumeTextExtractionService, screeningService,

@@ -206,9 +206,14 @@ public class BulkUploadService {
 
             candidateService.ensureApplication(saved, jobDescription);
 
-            ScreeningResponse screening = screeningService.screenIfNeeded(saved.getId(), jobDescription.getId());
+            // Deliberately NOT screened here - upload only stores the
+            // resume and creates the application. The candidate sits at
+            // "not yet screened" until the recruiter explicitly screens
+            // them (per-candidate Screen button, or "Screen All"), so
+            // nothing about uploading resumes ever triggers a paid AI call
+            // on its own.
             success = true;
-            log.debug("Bulk upload item succeeded for file {} (match {}%)", fileName, screening.matchPercentage());
+            log.debug("Bulk upload item succeeded for file {} - stored and awaiting screening", fileName);
         } catch (Exception e) {
             log.warn("Bulk upload item failed for file {}: {}", fileName, e.getMessage());
         } finally {
