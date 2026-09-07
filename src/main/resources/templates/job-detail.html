@@ -37,7 +37,7 @@
         </div>
 
         <div class="flex">
-            <div>
+            <div style="flex: 1 1 320px;">
                 <div class="card">
                     <h3>Upload Resumes</h3>
                     <p class="muted">Select one or more PDFs. Candidate name, email, and phone are read automatically from each resume - no need to type them in.</p>
@@ -49,13 +49,15 @@
                 </div>
             </div>
 
-            <div>
+            <div style="flex: 2 1 480px;">
                 <div class="card">
                     <h3>Candidates</h3>
-                    <table id="candidates-table">
-                        <thead><tr><th>Name</th><th>Email</th><th>Latest Match</th><th>AI Rec.</th><th>Decision</th><th></th></tr></thead>
-                        <tbody></tbody>
-                    </table>
+                    <div class="table-scroll">
+                        <table id="candidates-table">
+                            <thead><tr><th>Name</th><th>Email</th><th>Latest Match</th><th>AI Rec.</th><th>Decision</th><th></th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
@@ -74,10 +76,12 @@
 
         <div class="card">
             <h3>Ranking</h3>
-            <table id="ranking-table">
-                <thead><tr><th>#</th><th>Name</th><th>Match %</th><th>AI Recommendation</th><th>Summary</th></tr></thead>
-                <tbody></tbody>
-            </table>
+            <div class="table-scroll">
+                <table id="ranking-table">
+                    <thead><tr><th>#</th><th>Name</th><th>Match %</th><th>AI Recommendation</th><th>Summary</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
             <p class="muted">AI recommendation is a screening aid, not a hiring decision - record the actual
                 decision per candidate from the Candidates table above or the Categorization tab.</p>
         </div>
@@ -101,7 +105,32 @@
         </div>
 
         <div class="card">
-            <h3>Send Email</h3>
+            <h3>Email a Category</h3>
+            <p class="muted">Sends the same email to every candidate currently in the chosen column above - no need to look up individual candidate ids.</p>
+            <form id="bulk-email-form">
+                <label>Category *</label>
+                <select id="bulkEmailCategory">
+                    <option value="SELECTED">Selected</option>
+                    <option value="HOLD">Hold</option>
+                    <option value="REJECTED">Rejected</option>
+                </select>
+                <label>Email Type *</label>
+                <select id="bulkEmailType">
+                    <option value="SELECTED_CANDIDATE">Selected candidate</option>
+                    <option value="NEXT_STAGE_INVITATION">Next stage invitation</option>
+                    <option value="ALTERNATIVE_ROLE_SUGGESTION">Alternative role suggestion</option>
+                    <option value="ASSESSMENT_INVITATION">Assessment invitation</option>
+                    <option value="REJECTION">Rejection</option>
+                </select>
+                <label>Custom Message</label>
+                <textarea id="bulkCustomMessage"></textarea>
+                <button type="submit">Send to Category</button>
+            </form>
+            <p id="bulk-email-message"></p>
+        </div>
+
+        <div class="card">
+            <h3>Email One Candidate</h3>
             <form id="email-form">
                 <label>Candidate ID *</label>
                 <input type="number" id="emailCandidateId" required>
@@ -210,6 +239,10 @@
         try {
             await apiJson('/api/candidates/' + candidateId + '/decision', 'PUT', { jobDescriptionId: jobId, decision });
             loadCandidates();
+            // Keep the Categorization tab in sync too, so a status change
+            // made from either place immediately moves the candidate into
+            // the right column instead of requiring a separate refresh.
+            loadCategorization();
         } catch (err) {
             alert('Could not record decision: ' + err.message);
         }
@@ -228,16 +261,19 @@
                 '<td><span class="badge ' + decisionBadgeClass(c.recruiterDecision) + '">' + (c.recruiterDecision || 'PENDING_REVIEW') + '</span></td>' +
                 '<td>' + (alreadyScreened
                     ? '<button data-id="' + c.candidateId + '" class="screen-btn secondary" disabled title="Already screened - re-upload the resume to re-screen">Screened</button>'
-                    : '<button data-id="' + c.candidateId + '" class="screen-btn secondary">Screen</button>') +
-                ' <button data-id="' + c.candidateId + '" data-decision="SELECTED" class="decision-btn secondary">Select</button>' +
-                ' <button data-id="' + c.candidateId + '" data-decision="HOLD" class="decision-btn secondary">Hold</button>' +
-                ' <button data-id="' + c.candidateId + '" data-decision="REJECTED" class="decision-btn danger">Reject</button></td>';
+                    : '<button data-id="' + c.candidateId + '" class="screen-btn secondary">Screen</button>') + '</td>';
             tbody.appendChild(tr);
         });
         // Once a candidate has a screening result, screening them again is
         // not offered here - AI screening isn't repeated on demand per
         // candidate; a fresh evaluation only happens if their resume is
         // re-uploaded (which clears their cached/stored result for this JD).
+        //
+        // Recruiter decisions (Select/Hold/Reject) are NOT actioned from
+        // this table - the Decision column here is read-only status. Move
+        // a candidate between buckets from the Categorization tab instead,
+        // where they're already grouped by Selected/Other Job Match/
+        // Rejected and the decision buttons live alongside that grouping.
         tbody.querySelectorAll('.screen-btn:not([disabled])').forEach(btn => {
             btn.addEventListener('click', async () => {
                 btn.disabled = true;
@@ -251,9 +287,6 @@
                     btn.textContent = 'Screen';
                 }
             });
-        });
-        tbody.querySelectorAll('.decision-btn').forEach(btn => {
-            btn.addEventListener('click', () => recordDecision(btn.dataset.id, btn.dataset.decision));
         });
     }
 
@@ -390,61 +423,153 @@
         renderReportsList(reports);
     });
 
-    function renderCategorization(result) {
+    // The Categorization tab auto-sorts every screened candidate into
+    // Selected / Hold / Rejected based on the AI's match-score metrics -
+    // no candidate sits in an unsorted "pending" bucket. A candidate who
+    // isn't a fit for THIS job but scores well for a different open job
+    // (an "other job match") is placed in Hold rather than Rejected, since
+    // they're still worth keeping around.
+    //
+    // The recruiter can always override the automatic placement with the
+    // Select/Hold/Reject buttons - once they do, that explicit decision
+    // wins over the AI's bucket for that candidate until they change it
+    // again or the resume is re-screened.
+    // Remembers the candidate ids currently shown in each column, so
+    // "Email a Category" can send to a whole column without recomputing
+    // (or re-fetching) the bucketing logic itself.
+    let lastCategorizationBuckets = { SELECTED: [], HOLD: [], REJECTED: [] };
+
+    function renderCategorization(candidates, categorization) {
         const div = document.getElementById('categorization-result');
-        function decisionButtons(candidateId) {
+
+        const selectedIds = new Set((categorization.selected || []).map(i => i.candidateId));
+        const rejectedIds = new Set((categorization.rejected || []).map(i => i.candidateId));
+        const otherJobMatchByCandidateId = new Map(
+            (categorization.otherJobMatches || []).map(m => [m.candidateId, m]));
+
+        function decisionButtons(candidateId, currentDecision) {
+            function btn(decision, label) {
+                const isCurrent = currentDecision === decision;
+                return '<button type="button" class="secondary decision-btn" data-candidate-id="' + candidateId +
+                    '" data-decision="' + decision + '"' + (isCurrent ? ' disabled' : '') + '>' + label + '</button>';
+            }
             return '<span class="decision-actions">' +
-                '<button type="button" class="secondary decision-btn" data-candidate-id="' + candidateId + '" data-decision="SELECTED">Select</button>' +
-                '<button type="button" class="secondary decision-btn" data-candidate-id="' + candidateId + '" data-decision="HOLD">Hold</button>' +
-                '<button type="button" class="secondary decision-btn" data-candidate-id="' + candidateId + '" data-decision="REJECTED">Reject</button>' +
+                btn('SELECTED', 'Select') + btn('HOLD', 'Hold') + btn('REJECTED', 'Reject') +
                 '</span>';
         }
+
         function renderColumn(title, items, cls) {
             let html = '<div class="category-column"><h4>' + title + ' (' + items.length + ')</h4>';
             if (items.length === 0) {
                 html += '<p class="muted">None.</p>';
             } else {
                 html += '<ul>';
-                items.forEach(i => {
-                    if (i.explanation) {
-                        html += '<li><span class="badge ' + cls + '">' + i.originalMatchPercentage + '%</span>' +
-                            '<span class="candidate-name">' + i.candidateName + '</span>' +
-                            '<span class="explanation">' + i.explanation + '</span>' +
-                            decisionButtons(i.candidateId) + '</li>';
-                    } else {
-                        html += '<li><span class="badge ' + cls + '">' + i.matchPercentage + '%</span>' +
-                            '<span class="candidate-name">' + i.candidateName + '</span>' +
-                            (i.aiRecommendation ? '<span class="explanation">AI: ' + i.aiRecommendation + '</span>' : '') +
-                            decisionButtons(i.candidateId) + '</li>';
-                    }
+                items.forEach(c => {
+                    const matchLabel = c.latestMatchPercentage != null ? c.latestMatchPercentage + '%' : '-';
+                    const otherMatch = otherJobMatchByCandidateId.get(c.candidateId);
+                    html += '<li><span class="badge ' + cls + '">' + matchLabel + '</span>' +
+                        '<span class="candidate-name">' + c.name + '</span>' +
+                        (c.aiRecommendation ? '<span class="explanation">AI: ' + c.aiRecommendation + '</span>' : '') +
+                        (otherMatch ? '<span class="other-job-tag">Eligible for "' + otherMatch.alternativeJobTitle +
+                            '" (' + otherMatch.alternativeMatchPercentage + '%)</span>' : '') +
+                        decisionButtons(c.candidateId, c.recruiterDecision) + '</li>';
                 });
                 html += '</ul>';
             }
             return html + '</div>';
         }
+
+        const buckets = { SELECTED: [], HOLD: [], REJECTED: [] };
+        const notYetScreened = [];
+        candidates.forEach(c => {
+            const explicitDecision = c.recruiterDecision && c.recruiterDecision !== 'PENDING_REVIEW'
+                ? c.recruiterDecision : null;
+            if (explicitDecision) {
+                buckets[explicitDecision].push(c);
+                return;
+            }
+            // No explicit recruiter decision yet - auto-place by AI metrics.
+            if (otherJobMatchByCandidateId.has(c.candidateId)) {
+                buckets.HOLD.push(c);
+            } else if (selectedIds.has(c.candidateId)) {
+                buckets.SELECTED.push(c);
+            } else if (rejectedIds.has(c.candidateId)) {
+                buckets.REJECTED.push(c);
+            } else {
+                notYetScreened.push(c);
+            }
+        });
+
+        lastCategorizationBuckets = buckets;
+
         div.innerHTML =
-            '<p class="muted">Selection threshold: ' + result.selectionThreshold + '%</p>' +
-            '<p class="muted">AI recommendation and ranking are a screening aid only - use the buttons below to record your own decision per candidate.</p>' +
+            '<p class="muted">Selection threshold: ' + categorization.selectionThreshold + '%. ' +
+            'Candidates are sorted automatically by their AI match score - those who are a better fit for a ' +
+            'different open role are placed in Hold. Use the buttons to override a placement yourself.</p>' +
             '<div class="category-columns">' +
-            renderColumn('Selected', result.selected, 'selected') +
-            renderColumn('Other Job Match', result.otherJobMatches, 'other') +
-            renderColumn('Rejected', result.rejected, 'rejected') +
-            '</div>';
+            renderColumn('Selected', buckets.SELECTED, 'selected') +
+            renderColumn('Hold', buckets.HOLD, 'other') +
+            renderColumn('Rejected', buckets.REJECTED, 'rejected') +
+            '</div>' +
+            (notYetScreened.length > 0
+                ? '<p class="muted" style="margin-top:12px;">Not yet screened: ' +
+                    notYetScreened.map(c => c.name).join(', ') + '</p>'
+                : '');
+
         div.querySelectorAll('.decision-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
                 btn.disabled = true;
                 await recordDecision(parseInt(btn.dataset.candidateId, 10), btn.dataset.decision);
-                await loadCategorization();
             });
         });
     }
 
     async function loadCategorization() {
-        const result = await api('/api/job-descriptions/' + jobId + '/categorization');
-        renderCategorization(result);
+        const [candidates, categorization] = await Promise.all([
+            api('/api/job-descriptions/' + jobId + '/candidates'),
+            api('/api/job-descriptions/' + jobId + '/categorization')
+        ]);
+        renderCategorization(candidates, categorization);
     }
 
     document.getElementById('categorize-btn').addEventListener('click', loadCategorization);
+
+    document.getElementById('bulk-email-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const category = document.getElementById('bulkEmailCategory').value;
+        const candidateIds = (lastCategorizationBuckets[category] || []).map(c => c.candidateId);
+        const msgEl = document.getElementById('bulk-email-message');
+
+        if (candidateIds.length === 0) {
+            msgEl.className = 'error';
+            msgEl.textContent = 'No candidates are currently in the ' + category + ' column - refresh the categorization above if you just moved someone.';
+            return;
+        }
+
+        const payload = {
+            candidateIds,
+            jobDescriptionId: jobId,
+            emailType: document.getElementById('bulkEmailType').value,
+            customMessage: document.getElementById('bulkCustomMessage').value
+        };
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        submitBtn.disabled = true;
+        msgEl.className = 'muted';
+        msgEl.textContent = 'Sending to ' + candidateIds.length + ' candidate(s)...';
+        try {
+            const results = await apiJson('/api/emails/bulk', 'POST', payload);
+            const sent = results.filter(r => r.status === 'SENT').length;
+            const failed = results.length - sent;
+            msgEl.className = failed > 0 ? 'error' : 'success';
+            msgEl.textContent = 'Sent ' + sent + ' of ' + results.length + ' email(s)' +
+                (failed > 0 ? ' - ' + failed + ' failed (see server logs for details)' : '.');
+        } catch (err) {
+            msgEl.className = 'error';
+            msgEl.textContent = err.message;
+        } finally {
+            submitBtn.disabled = false;
+        }
+    });
 
     document.getElementById('email-form').addEventListener('submit', async (e) => {
         e.preventDefault();

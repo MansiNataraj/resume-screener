@@ -1,5 +1,8 @@
 package com.example.recruitmentplatform.email;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,7 +12,9 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.recruitmentplatform.audit.AuditService;
 import com.example.recruitmentplatform.audit.Audited;
+import com.example.recruitmentplatform.dto.BulkEmailRequest;
 import com.example.recruitmentplatform.dto.EmailLogResponse;
 import com.example.recruitmentplatform.entity.AuditAction;
 import com.example.recruitmentplatform.dto.EmailRequest;
@@ -19,7 +24,9 @@ import com.example.recruitmentplatform.entity.EmailStatus;
 import com.example.recruitmentplatform.entity.EmailType;
 import com.example.recruitmentplatform.entity.JobDescription;
 import com.example.recruitmentplatform.exception.InvalidRequestException;
+import com.example.recruitmentplatform.repository.CandidateJobApplicationRepository;
 import com.example.recruitmentplatform.repository.EmailLogRepository;
+import com.example.recruitmentplatform.security.CurrentUserService;
 import com.example.recruitmentplatform.service.CandidateService;
 import com.example.recruitmentplatform.service.JobDescriptionService;
 
@@ -41,6 +48,9 @@ public class EmailService {
     private final EmailLogRepository emailLogRepository;
     private final CandidateService candidateService;
     private final JobDescriptionService jobDescriptionService;
+    private final CandidateJobApplicationRepository applicationRepository;
+    private final AuditService auditService;
+    private final CurrentUserService currentUserService;
     private final String fromAddress;
 
     public EmailService(
@@ -48,12 +58,55 @@ public class EmailService {
             EmailLogRepository emailLogRepository,
             CandidateService candidateService,
             JobDescriptionService jobDescriptionService,
+            CandidateJobApplicationRepository applicationRepository,
+            AuditService auditService,
+            CurrentUserService currentUserService,
             @Value("${app.mail.from:recruiting@example.com}") String fromAddress) {
         this.mailSender = mailSender;
         this.emailLogRepository = emailLogRepository;
         this.candidateService = candidateService;
         this.jobDescriptionService = jobDescriptionService;
+        this.applicationRepository = applicationRepository;
+        this.auditService = auditService;
+        this.currentUserService = currentUserService;
         this.fromAddress = fromAddress;
+    }
+
+    /**
+     * Sends the same email to every candidate id in the request that
+     * actually has an application against jobDescriptionId - any id that
+     * doesn't (a stale id, or one belonging to a different job) is quietly
+     * skipped rather than trusted, since candidateIds comes straight from
+     * the client. One candidate failing (bad address, mail server hiccup)
+     * never stops the rest of the batch - each send is independent, mirroring
+     * the same per-item isolation used for bulk resume screening.
+     */
+    @Transactional
+    public List<EmailLogResponse> sendBulkEmail(BulkEmailRequest request) {
+        List<EmailLogResponse> results = new ArrayList<>();
+        for (Long candidateId : request.candidateIds()) {
+            if (!applicationRepository.existsByCandidateIdAndJobDescriptionId(candidateId, request.jobDescriptionId())) {
+                log.warn("Skipping bulk email to candidate {} - no application found for job description {}",
+                        candidateId, request.jobDescriptionId());
+                continue;
+            }
+            try {
+                EmailRequest single = new EmailRequest(
+                        candidateId, request.jobDescriptionId(), request.emailType(), request.customMessage());
+                results.add(sendEmail(single));
+            } catch (Exception e) {
+                log.error("Bulk email to candidate {} failed before it could even be attempted: {}",
+                        candidateId, e.getMessage(), e);
+            }
+        }
+
+        long sent = results.stream().filter(r -> "SENT".equals(r.status())).count();
+        auditService.record(currentUserService.getCurrentUserEmailOrNull(), AuditAction.EMAIL_SENT,
+                "JOB_DESCRIPTION", request.jobDescriptionId(),
+                "Bulk-sent " + request.emailType() + " email to " + results.size() + " candidate(s) ("
+                        + sent + " succeeded, " + (results.size() - sent) + " failed)");
+
+        return results;
     }
 
     // @Transactional so the EmailLog row (SENT or FAILED) is saved as a
