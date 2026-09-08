@@ -1,9 +1,9 @@
 package com.example.recruitmentplatform.integration;
 
 import static org.hamcrest.Matchers.is;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,36 +87,25 @@ class SecurityIntegrationTest {
     }
 
     @Test
-    void recruiter_cannotUpdateAnotherRecruitersJobDescription() throws Exception {
+    void recruiter_cannotDeactivateAnotherRecruitersJobDescription() throws Exception {
         String ownerToken = registerAndGetToken("owner-" + System.nanoTime() + "@example.com");
         Long jobId = createJobDescription(ownerToken);
 
         String otherToken = registerAndGetToken("other-" + System.nanoTime() + "@example.com");
 
-        String updateBody = """
-                {"title":"Hijacked Title","description":"Should not be allowed"}
-                """;
-        mockMvc.perform(put("/api/job-descriptions/" + jobId)
-                        .header("Authorization", "Bearer " + otherToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(updateBody))
+        mockMvc.perform(delete("/api/job-descriptions/" + jobId)
+                        .header("Authorization", "Bearer " + otherToken))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void recruiter_canUpdateTheirOwnJobDescription() throws Exception {
+    void recruiter_canDeactivateTheirOwnJobDescription() throws Exception {
         String token = registerAndGetToken("owner-" + System.nanoTime() + "@example.com");
         Long jobId = createJobDescription(token);
 
-        String updateBody = """
-                {"title":"Updated Title","description":"Updated description"}
-                """;
-        mockMvc.perform(put("/api/job-descriptions/" + jobId)
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(updateBody))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title", is("Updated Title")));
+        mockMvc.perform(delete("/api/job-descriptions/" + jobId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
     }
 
     private record RegisterPayload(String fullName, String email, String password) {

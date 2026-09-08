@@ -10,7 +10,5 @@ public interface ScreeningBatchRepository extends JpaRepository<ScreeningBatch, 
 
     Page<ScreeningBatch> findByJobDescription_Owner_EmailOrderByCreatedAtDesc(String ownerEmail, Pageable pageable);
 
-    Page<ScreeningBatch> findByJobDescriptionIdOrderByCreatedAtDesc(Long jobDescriptionId, Pageable pageable);
-
     boolean existsByIdAndJobDescription_Owner_Email(Long id, String ownerEmail);
 }

@@ -30,9 +30,6 @@ public class RecruitmentProperties {
      */
     private int otherJobMinScoreDifference = 10;
 
-    /** Maximum accepted resume upload size, e.g. "5MB". */
-    private String maxFileSize = "5MB";
-
     /** Fixed number of worker threads consuming the bulk-upload BlockingQueue. */
     private int workerCount = 4;
 
@@ -53,14 +50,6 @@ public class RecruitmentProperties {
 
     public void setOtherJobMinScoreDifference(int otherJobMinScoreDifference) {
         this.otherJobMinScoreDifference = otherJobMinScoreDifference;
-    }
-
-    public String getMaxFileSize() {
-        return maxFileSize;
-    }
-
-    public void setMaxFileSize(String maxFileSize) {
-        this.maxFileSize = maxFileSize;
     }
 
     public int getWorkerCount() {

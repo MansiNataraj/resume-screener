@@ -110,12 +110,6 @@ public class ScreeningBatchService {
                 .map(this::toResponse);
     }
 
-    public Page<ScreeningBatchResponse> getBatchesForJobDescription(Long jobDescriptionId, Pageable pageable) {
-        return screeningBatchRepository
-                .findByJobDescriptionIdOrderByCreatedAtDesc(jobDescriptionId, pageable)
-                .map(this::toResponse);
-    }
-
     private ScreeningBatch findOrThrow(Long id) {
         return screeningBatchRepository.findById(id)
                 .orElseThrow(() -> new ScreeningBatchNotFoundException(id));

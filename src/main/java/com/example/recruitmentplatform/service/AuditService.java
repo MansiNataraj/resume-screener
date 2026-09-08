@@ -1,7 +1,5 @@
 package com.example.recruitmentplatform.service;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,9 +31,5 @@ public class AuditService {
         log.setResourceId(resourceId);
         log.setMessage(message);
         auditLogRepository.save(log);
-    }
-
-    public Page<AuditLog> getRecentActionsForActor(String actor, Pageable pageable) {
-        return auditLogRepository.findByActorOrderByTimestampDesc(actor, pageable);
     }
 }
