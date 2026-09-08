@@ -1,11 +1,11 @@
-package com.example.recruitmentplatform.audit;
+package com.example.recruitmentplatform.aspect;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-import com.example.recruitmentplatform.entity.AuditAction;
+import static com.example.recruitmentplatform.entity.Enums.AuditAction;
 
 /**
  * Marks a service method whose successful completion should produce one

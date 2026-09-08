@@ -5,8 +5,8 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.example.recruitmentplatform.entity.EmailLog;
-import com.example.recruitmentplatform.entity.EmailStatus;
-import com.example.recruitmentplatform.entity.EmailType;
+import static com.example.recruitmentplatform.entity.Enums.EmailStatus;
+import static com.example.recruitmentplatform.entity.Enums.EmailType;
 
 public interface EmailLogRepository extends JpaRepository<EmailLog, Long> {
     List<EmailLog> findByCandidateId(Long candidateId);

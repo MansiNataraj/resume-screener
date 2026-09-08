@@ -15,6 +15,18 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
+import static com.example.recruitmentplatform.exception.ApiExceptions.AiScreeningException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.CandidateNotFoundException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.DuplicateEmailException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.EmailSendException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidFileException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidRequestException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.JobDescriptionNotFoundException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.ReportNotFoundException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.ResumeNotFoundException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.ResumeTextExtractionException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.ScreeningBatchNotFoundException;
+
 /**
  * Central place for turning exceptions into consistent JSON error responses.
  * Kept intentionally small - only handles the cases this application

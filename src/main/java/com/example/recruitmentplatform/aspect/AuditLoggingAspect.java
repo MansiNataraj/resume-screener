@@ -1,4 +1,4 @@
-package com.example.recruitmentplatform.audit;
+package com.example.recruitmentplatform.aspect;
 
 import java.lang.reflect.Method;
 
@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.example.recruitmentplatform.security.CurrentUserService;
+import com.example.recruitmentplatform.service.AuditService;
 
 /**
  * Cross-cutting audit logging for the small, fixed set of recruiter

@@ -14,7 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.example.recruitmentplatform.dto.BulkCandidateMeta;
 import com.example.recruitmentplatform.dto.ScreeningBatchResponse;
-import com.example.recruitmentplatform.exception.InvalidRequestException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidRequestException;
 import com.example.recruitmentplatform.service.BulkUploadService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

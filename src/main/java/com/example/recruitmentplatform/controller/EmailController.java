@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.recruitmentplatform.dto.BulkEmailRequest;
 import com.example.recruitmentplatform.dto.EmailLogResponse;
 import com.example.recruitmentplatform.dto.EmailRequest;
-import com.example.recruitmentplatform.email.EmailService;
+import com.example.recruitmentplatform.service.EmailService;
 import com.example.recruitmentplatform.repository.EmailLogRepository;
 import com.example.recruitmentplatform.entity.EmailLog;
 

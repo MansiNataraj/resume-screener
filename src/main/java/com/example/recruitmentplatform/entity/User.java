@@ -16,6 +16,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import static com.example.recruitmentplatform.entity.Enums.Role;
+
 /**
  * An application user (a recruiter - there is a single role, see Role).
  * Passwords are always stored hashed via Spring Security's

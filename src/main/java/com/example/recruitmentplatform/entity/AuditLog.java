@@ -16,6 +16,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import static com.example.recruitmentplatform.entity.Enums.AuditAction;
+
 /**
  * One audit record for a recruiter action worth being able to answer
  * "who did this, and when" about later. Deliberately not linked to User

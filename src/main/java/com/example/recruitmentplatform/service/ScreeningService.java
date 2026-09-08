@@ -8,13 +8,12 @@ import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
-import com.example.recruitmentplatform.ai.AiScreeningResult;
-import com.example.recruitmentplatform.ai.AiScreeningService;
+import com.example.recruitmentplatform.dto.AiScreeningResult;
 import com.example.recruitmentplatform.dto.ScreeningResponse;
 import com.example.recruitmentplatform.entity.Candidate;
 import com.example.recruitmentplatform.entity.JobDescription;
 import com.example.recruitmentplatform.entity.ScreeningResult;
-import com.example.recruitmentplatform.exception.ResumeTextExtractionException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.ResumeTextExtractionException;
 import com.example.recruitmentplatform.repository.ScreeningResultRepository;
 
 /**

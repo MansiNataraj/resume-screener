@@ -22,7 +22,7 @@ public class AiScreeningLoggingAspect {
 
     private static final Logger log = LoggerFactory.getLogger(AiScreeningLoggingAspect.class);
 
-    @Around("execution(* com.example.recruitmentplatform.ai.AiScreeningService.screenCandidate(..))")
+    @Around("execution(* com.example.recruitmentplatform.service.AiScreeningService.screenCandidate(..))")
     public Object logAiScreeningCall(ProceedingJoinPoint joinPoint) throws Throwable {
         long start = System.currentTimeMillis();
         try {

@@ -19,6 +19,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import static com.example.recruitmentplatform.entity.Enums.ScreeningBatchStatus;
+
 /**
  * Tracks one bulk-resume upload as a real, observable processing job
  * rather than a request that just blocks until every resume is done.

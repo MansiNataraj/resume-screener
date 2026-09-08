@@ -13,9 +13,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.example.recruitmentplatform.ai.AiScreeningResult;
-import com.example.recruitmentplatform.ai.AiScreeningService;
-import com.example.recruitmentplatform.entity.AiRecommendation;
+import com.example.recruitmentplatform.dto.AiScreeningResult;
+import static com.example.recruitmentplatform.entity.Enums.AiRecommendation;
 import com.example.recruitmentplatform.entity.Candidate;
 import com.example.recruitmentplatform.entity.JobDescription;
 import com.example.recruitmentplatform.entity.ScreeningResult;

@@ -1,11 +1,11 @@
-package com.example.recruitmentplatform.audit;
+package com.example.recruitmentplatform.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.recruitmentplatform.entity.AuditAction;
+import static com.example.recruitmentplatform.entity.Enums.AuditAction;
 import com.example.recruitmentplatform.entity.AuditLog;
 import com.example.recruitmentplatform.repository.AuditLogRepository;
 

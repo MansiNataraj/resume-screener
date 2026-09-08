@@ -20,6 +20,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import static com.example.recruitmentplatform.entity.Enums.JobStatus;
+
 /**
  * A job description created by a recruiter. Candidates are screened and
  * ranked against JDs, but a JD never references its candidates directly -

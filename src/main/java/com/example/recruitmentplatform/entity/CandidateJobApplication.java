@@ -16,7 +16,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-import com.example.recruitmentplatform.entity.RecruiterDecision;
+import static com.example.recruitmentplatform.entity.Enums.RecruiterDecision;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;

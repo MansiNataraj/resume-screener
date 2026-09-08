@@ -1,4 +1,4 @@
-package com.example.recruitmentplatform.persistence;
+package com.example.recruitmentplatform.entity;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
 import com.example.recruitmentplatform.dto.JobDescriptionRequest;
 import com.example.recruitmentplatform.dto.JobDescriptionResponse;
 import com.example.recruitmentplatform.entity.JobDescription;
-import com.example.recruitmentplatform.entity.JobStatus;
+import static com.example.recruitmentplatform.entity.Enums.JobStatus;
 import com.example.recruitmentplatform.entity.User;
-import com.example.recruitmentplatform.exception.JobDescriptionNotFoundException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.JobDescriptionNotFoundException;
 import com.example.recruitmentplatform.repository.JobDescriptionRepository;
 import com.example.recruitmentplatform.security.CurrentUserService;
 

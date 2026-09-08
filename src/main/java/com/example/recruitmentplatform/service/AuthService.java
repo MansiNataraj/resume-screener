@@ -6,12 +6,12 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import com.example.recruitmentplatform.dto.AuthResponse;
-import com.example.recruitmentplatform.dto.LoginRequest;
-import com.example.recruitmentplatform.dto.RegisterRequest;
-import com.example.recruitmentplatform.entity.Role;
+import static com.example.recruitmentplatform.dto.AuthDtos.AuthResponse;
+import static com.example.recruitmentplatform.dto.AuthDtos.LoginRequest;
+import static com.example.recruitmentplatform.dto.AuthDtos.RegisterRequest;
+import static com.example.recruitmentplatform.entity.Enums.Role;
 import com.example.recruitmentplatform.entity.User;
-import com.example.recruitmentplatform.exception.DuplicateEmailException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.DuplicateEmailException;
 import com.example.recruitmentplatform.repository.UserRepository;
 import com.example.recruitmentplatform.security.CustomUserDetailsService;
 import com.example.recruitmentplatform.security.JwtService;

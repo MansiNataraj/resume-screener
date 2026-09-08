@@ -15,12 +15,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
-import com.example.recruitmentplatform.audit.AuditService;
 import com.example.recruitmentplatform.dto.CandidateApplicationResponse;
 import com.example.recruitmentplatform.dto.CandidateCreateRequest;
 import com.example.recruitmentplatform.entity.Candidate;
 import com.example.recruitmentplatform.entity.JobDescription;
-import com.example.recruitmentplatform.exception.InvalidFileException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidFileException;
 import com.example.recruitmentplatform.repository.CandidateJobApplicationRepository;
 import com.example.recruitmentplatform.repository.CandidateRepository;
 import com.example.recruitmentplatform.repository.JobDescriptionRepository;

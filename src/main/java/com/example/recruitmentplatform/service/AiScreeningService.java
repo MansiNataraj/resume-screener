@@ -1,4 +1,4 @@
-package com.example.recruitmentplatform.ai;
+package com.example.recruitmentplatform.service;
 
 import java.util.Map;
 
@@ -9,8 +9,9 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.stereotype.Service;
 
+import com.example.recruitmentplatform.dto.AiScreeningResult;
 import com.example.recruitmentplatform.entity.JobDescription;
-import com.example.recruitmentplatform.exception.AiScreeningException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.AiScreeningException;
 
 /**
  * Sends a job description and a candidate's resume text to the configured

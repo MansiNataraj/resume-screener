@@ -19,6 +19,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import static com.example.recruitmentplatform.entity.Enums.EmailStatus;
+import static com.example.recruitmentplatform.entity.Enums.EmailType;
+
 /**
  * Records every email the application attempted to send a candidate, so
  * recruiters can see what's already gone out and whether it succeeded.

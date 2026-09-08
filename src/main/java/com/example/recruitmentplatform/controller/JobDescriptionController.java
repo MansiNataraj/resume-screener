@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -26,8 +25,10 @@ import jakarta.validation.Valid;
  * Read access requires any authenticated user (JDs are shared reference
  * data every recruiter can see, e.g. to know what else is open when
  * evaluating an "other job match"); write access is restricted to
- * recruiters AND, for update/delete, to the JD's own owner - see
- * ResourceOwnershipService.
+ * recruiters AND, for delete, to the JD's own owner - see
+ * ResourceOwnershipService. JDs are created and deactivated only -
+ * there is no update endpoint, since nothing in the UI ever edits an
+ * existing JD.
  */
 @RestController
 @RequestMapping("/api/job-descriptions")
@@ -58,14 +59,6 @@ public class JobDescriptionController {
     @GetMapping("/{id}")
     public JobDescriptionResponse getJobDescriptionById(@PathVariable Long id) {
         return jobDescriptionService.getJobDescriptionById(id);
-    }
-
-    @PutMapping("/{id}")
-    @PreAuthorize("hasRole('RECRUITER') and @resourceOwnershipService.isJobDescriptionOwner(#id, authentication)")
-    public JobDescriptionResponse updateJobDescription(
-            @PathVariable Long id,
-            @Valid @RequestBody JobDescriptionRequest request) {
-        return jobDescriptionService.updateJobDescription(id, request);
     }
 
     @DeleteMapping("/{id}")

@@ -22,7 +22,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import com.example.recruitmentplatform.persistence.StringMapConverter;
+import static com.example.recruitmentplatform.entity.Enums.AiRecommendation;
+
 
 /**
  * The persisted result of one AI screening of a candidate against a job

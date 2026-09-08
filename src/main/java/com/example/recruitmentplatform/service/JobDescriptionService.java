@@ -4,18 +4,17 @@ import java.util.List;
 
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.recruitmentplatform.audit.Audited;
+import com.example.recruitmentplatform.aspect.Audited;
 import com.example.recruitmentplatform.dto.JobDescriptionRequest;
 import com.example.recruitmentplatform.dto.JobDescriptionResponse;
-import com.example.recruitmentplatform.entity.AuditAction;
+import static com.example.recruitmentplatform.entity.Enums.AuditAction;
 import com.example.recruitmentplatform.entity.JobDescription;
-import com.example.recruitmentplatform.entity.JobStatus;
+import static com.example.recruitmentplatform.entity.Enums.JobStatus;
 import com.example.recruitmentplatform.entity.User;
-import com.example.recruitmentplatform.exception.JobDescriptionNotFoundException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.JobDescriptionNotFoundException;
 import com.example.recruitmentplatform.repository.JobDescriptionRepository;
 import com.example.recruitmentplatform.security.CurrentUserService;
 
@@ -88,25 +87,6 @@ public class JobDescriptionService {
      */
     public JobDescription getJobDescriptionEntity(Long id) {
         return findByIdOrThrow(id);
-    }
-
-    // Screening results scored against this JD's old requirements are no
-    // longer trustworthy once the JD itself changes, so the whole
-    // screeningResults cache is cleared. A blunt but simple invalidation -
-    // affected DB rows aren't deleted, only the in-memory cache, so nothing
-    // is lost and a fresh screen will simply be persisted as a new row.
-    @Transactional
-    @Caching(evict = {
-            @CacheEvict(value = "jobDescriptions", key = "#id"),
-            @CacheEvict(value = "screeningResults", allEntries = true)
-    })
-    @Audited(action = AuditAction.JD_UPDATED, resourceType = "JOB_DESCRIPTION")
-    public JobDescriptionResponse updateJobDescription(Long id, JobDescriptionRequest request) {
-        JobDescription jobDescription = findByIdOrThrow(id);
-        applyRequestToEntity(request, jobDescription);
-
-        JobDescription updated = jobDescriptionRepository.save(jobDescription);
-        return toResponse(updated);
     }
 
     /**

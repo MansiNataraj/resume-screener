@@ -15,8 +15,8 @@ import com.example.recruitmentplatform.dto.ReportResponse;
 import com.example.recruitmentplatform.dto.ScreeningResponse;
 import com.example.recruitmentplatform.entity.CandidateJobApplication;
 import com.example.recruitmentplatform.entity.JobDescription;
-import com.example.recruitmentplatform.entity.JobStatus;
-import com.example.recruitmentplatform.exception.InvalidRequestException;
+import static com.example.recruitmentplatform.entity.Enums.JobStatus;
+import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidRequestException;
 import com.example.recruitmentplatform.repository.CandidateJobApplicationRepository;
 import com.example.recruitmentplatform.repository.JobDescriptionRepository;
 

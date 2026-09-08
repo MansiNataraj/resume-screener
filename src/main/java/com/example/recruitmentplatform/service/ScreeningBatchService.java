@@ -10,8 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.recruitmentplatform.dto.ScreeningBatchResponse;
 import com.example.recruitmentplatform.entity.JobDescription;
 import com.example.recruitmentplatform.entity.ScreeningBatch;
-import com.example.recruitmentplatform.entity.ScreeningBatchStatus;
-import com.example.recruitmentplatform.exception.ScreeningBatchNotFoundException;
+import static com.example.recruitmentplatform.entity.Enums.ScreeningBatchStatus;
+import static com.example.recruitmentplatform.exception.ApiExceptions.ScreeningBatchNotFoundException;
 import com.example.recruitmentplatform.repository.ScreeningBatchRepository;
 
 /**

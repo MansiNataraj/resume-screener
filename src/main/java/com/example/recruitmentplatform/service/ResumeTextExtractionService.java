@@ -8,7 +8,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.stereotype.Service;
 
-import com.example.recruitmentplatform.exception.ResumeTextExtractionException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.ResumeTextExtractionException;
 
 /**
  * Extracts plain text from a stored resume PDF using Apache PDFBox.

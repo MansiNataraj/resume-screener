@@ -1,4 +1,4 @@
-package com.example.recruitmentplatform.email;
+package com.example.recruitmentplatform.service;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -13,19 +13,18 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.example.recruitmentplatform.audit.AuditService;
-import com.example.recruitmentplatform.audit.Audited;
+import com.example.recruitmentplatform.aspect.Audited;
 import com.example.recruitmentplatform.dto.BulkEmailRequest;
 import com.example.recruitmentplatform.dto.EmailLogResponse;
 import com.example.recruitmentplatform.dto.OtherJobMatchResponse;
-import com.example.recruitmentplatform.entity.AuditAction;
+import static com.example.recruitmentplatform.entity.Enums.AuditAction;
 import com.example.recruitmentplatform.dto.EmailRequest;
 import com.example.recruitmentplatform.entity.Candidate;
 import com.example.recruitmentplatform.entity.EmailLog;
-import com.example.recruitmentplatform.entity.EmailStatus;
-import com.example.recruitmentplatform.entity.EmailType;
+import static com.example.recruitmentplatform.entity.Enums.EmailStatus;
+import static com.example.recruitmentplatform.entity.Enums.EmailType;
 import com.example.recruitmentplatform.entity.JobDescription;
-import com.example.recruitmentplatform.exception.InvalidRequestException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidRequestException;
 import com.example.recruitmentplatform.repository.CandidateJobApplicationRepository;
 import com.example.recruitmentplatform.repository.EmailLogRepository;
 import com.example.recruitmentplatform.security.CurrentUserService;

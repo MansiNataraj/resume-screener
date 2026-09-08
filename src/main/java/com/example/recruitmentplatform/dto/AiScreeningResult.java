@@ -1,9 +1,9 @@
-package com.example.recruitmentplatform.ai;
+package com.example.recruitmentplatform.dto;
 
 import java.util.List;
 import java.util.Map;
 
-import com.example.recruitmentplatform.entity.AiRecommendation;
+import static com.example.recruitmentplatform.entity.Enums.AiRecommendation;
 
 /**
  * Structured result the AI model returns for one candidate/JD screening.

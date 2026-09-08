@@ -24,7 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
-import com.example.recruitmentplatform.audit.AuditService;
+import com.example.recruitmentplatform.service.AuditService;
 import com.example.recruitmentplatform.dto.ScreeningBatchResponse;
 import com.example.recruitmentplatform.dto.ScreeningResponse;
 import com.example.recruitmentplatform.entity.JobDescription;
@@ -137,7 +137,7 @@ class BulkUploadConcurrencyTest {
         doAnswer(invocation -> {
             org.springframework.web.multipart.MultipartFile file = invocation.getArgument(0);
             if (file.getOriginalFilename().startsWith("bad")) {
-                throw new com.example.recruitmentplatform.exception.InvalidFileException("Not a real PDF");
+                throw new com.example.recruitmentplatform.exception.ApiExceptions.InvalidFileException("Not a real PDF");
             }
             return null;
         }).when(candidateService).validateResumeFile(any());

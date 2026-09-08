@@ -7,9 +7,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.recruitmentplatform.dto.AuthResponse;
-import com.example.recruitmentplatform.dto.LoginRequest;
-import com.example.recruitmentplatform.dto.RegisterRequest;
+import static com.example.recruitmentplatform.dto.AuthDtos.AuthResponse;
+import static com.example.recruitmentplatform.dto.AuthDtos.LoginRequest;
+import static com.example.recruitmentplatform.dto.AuthDtos.RegisterRequest;
 import com.example.recruitmentplatform.service.AuthService;
 
 import jakarta.validation.Valid;

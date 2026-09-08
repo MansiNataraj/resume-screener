@@ -18,7 +18,7 @@ import com.example.recruitmentplatform.dto.ScreeningResponse;
 import com.example.recruitmentplatform.entity.Candidate;
 import com.example.recruitmentplatform.entity.CandidateJobApplication;
 import com.example.recruitmentplatform.entity.JobDescription;
-import com.example.recruitmentplatform.entity.JobStatus;
+import static com.example.recruitmentplatform.entity.Enums.JobStatus;
 import com.example.recruitmentplatform.repository.CandidateJobApplicationRepository;
 import com.example.recruitmentplatform.repository.JobDescriptionRepository;
 

@@ -5,7 +5,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import com.example.recruitmentplatform.entity.User;
-import com.example.recruitmentplatform.exception.InvalidRequestException;
+import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidRequestException;
 import com.example.recruitmentplatform.repository.UserRepository;
 
 /**
