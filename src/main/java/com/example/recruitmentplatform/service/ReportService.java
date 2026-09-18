@@ -87,7 +87,7 @@ public class ReportService {
         JobDescription jobDescription = jobDescriptionService.getJobDescriptionEntity(jobDescriptionId);
 
         ScreeningResult screeningResult = screeningResultRepository
-                .findFirstByCandidateIdAndJobDescriptionIdOrderByScreenedAtDesc(candidateId, jobDescriptionId)
+                .findLatestScreeningResult(candidateId, jobDescriptionId)
                 .orElseThrow(() -> new ResumeTextExtractionException(
                         "Candidate must be screened for this job description before a report can be generated"));
 

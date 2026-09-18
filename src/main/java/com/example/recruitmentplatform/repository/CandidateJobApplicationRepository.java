@@ -9,7 +9,6 @@ import com.example.recruitmentplatform.entity.CandidateJobApplication;
 
 public interface CandidateJobApplicationRepository extends JpaRepository<CandidateJobApplication, Long> {
     List<CandidateJobApplication> findByJobDescriptionId(Long jobDescriptionId);
-    List<CandidateJobApplication> findByCandidateId(Long candidateId);
     Optional<CandidateJobApplication> findByCandidateIdAndJobDescriptionId(Long candidateId, Long jobDescriptionId);
     boolean existsByCandidateIdAndJobDescriptionId(Long candidateId, Long jobDescriptionId);
 

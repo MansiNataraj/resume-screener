@@ -44,12 +44,6 @@ public final class ApiExceptions {
         }
     }
 
-    public static class EmailSendException extends RuntimeException {
-        public EmailSendException(String message, Throwable cause) {
-            super(message, cause);
-        }
-    }
-
     /** Thrown when an uploaded resume file fails validation
      * (wrong type, empty, missing, etc). */
     public static class InvalidFileException extends RuntimeException {

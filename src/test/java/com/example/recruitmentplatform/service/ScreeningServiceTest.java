@@ -80,7 +80,7 @@ class ScreeningServiceTest {
         existing.setConcerns("");
         existing.setScreenedAt(LocalDateTime.now());
 
-        when(screeningResultRepository.findFirstByCandidateIdAndJobDescriptionIdOrderByScreenedAtDesc(1L, 10L))
+        when(screeningResultRepository.findLatestScreeningResult(1L, 10L))
                 .thenReturn(Optional.of(existing));
 
         var response = screeningService.getOrCreateScreeningResult(1L, 10L);
@@ -95,7 +95,7 @@ class ScreeningServiceTest {
         jobDescription.setId(10L);
         Candidate candidate = candidateWithResumeText();
 
-        when(screeningResultRepository.findFirstByCandidateIdAndJobDescriptionIdOrderByScreenedAtDesc(1L, 10L))
+        when(screeningResultRepository.findLatestScreeningResult(1L, 10L))
                 .thenReturn(Optional.empty());
         when(candidateService.getCandidateEntity(1L)).thenReturn(candidate);
         when(jobDescriptionService.getJobDescriptionEntity(10L)).thenReturn(jobDescription);

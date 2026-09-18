@@ -59,7 +59,7 @@ public class ScreeningService {
     @Cacheable(value = "screeningResults", key = "#candidateId + '-' + #jobDescriptionId")
     public ScreeningResponse getOrCreateScreeningResult(Long candidateId, Long jobDescriptionId) {
         Optional<ScreeningResult> existing = screeningResultRepository
-                .findFirstByCandidateIdAndJobDescriptionIdOrderByScreenedAtDesc(candidateId, jobDescriptionId);
+                .findLatestScreeningResult(candidateId, jobDescriptionId);
 
         if (existing.isPresent()) {
             return toResponse(existing.get());
@@ -83,7 +83,7 @@ public class ScreeningService {
      */
     public Optional<ScreeningResponse> getExistingResult(Long candidateId, Long jobDescriptionId) {
         return screeningResultRepository
-                .findFirstByCandidateIdAndJobDescriptionIdOrderByScreenedAtDesc(candidateId, jobDescriptionId)
+                .findLatestScreeningResult(candidateId, jobDescriptionId)
                 .map(this::toResponse);
     }
 
@@ -96,7 +96,7 @@ public class ScreeningService {
      */
     public ScreeningResponse screenIfNeeded(Long candidateId, Long jobDescriptionId) {
         return screeningResultRepository
-                .findFirstByCandidateIdAndJobDescriptionIdOrderByScreenedAtDesc(candidateId, jobDescriptionId)
+                .findLatestScreeningResult(candidateId, jobDescriptionId)
                 .map(this::toResponse)
                 .orElseGet(() -> runScreeningAndPersist(candidateId, jobDescriptionId));
     }

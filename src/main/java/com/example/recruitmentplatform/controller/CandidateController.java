@@ -4,20 +4,16 @@ import java.util.List;
 
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.recruitmentplatform.dto.CandidateApplicationResponse;
-import com.example.recruitmentplatform.dto.CandidateCreateRequest;
 import com.example.recruitmentplatform.dto.CandidateDecisionRequest;
 import com.example.recruitmentplatform.dto.CandidateResponse;
 import com.example.recruitmentplatform.service.CandidateService;
@@ -25,9 +21,14 @@ import com.example.recruitmentplatform.service.CandidateService;
 import jakarta.validation.Valid;
 
 /**
- * REST API for uploading resumes for a job description and retrieving
- * the resulting candidates. Upload is restricted to the JD's owner;
- * reads/decisions on a specific candidate are restricted to a recruiter
+ * REST API for retrieving candidates and recording decisions on them.
+ * Resume upload (one file or many) is handled entirely by
+ * BulkUploadController - there is deliberately no separate single-file
+ * upload endpoint here. A single resume is just a batch of one: the same
+ * ScreeningBatch/worker-pool pipeline stores the file, extracts its text,
+ * and creates the candidate/application, whether one resume is submitted
+ * or fifty. This keeps there being exactly one upload flow to understand.
+ * Reads/decisions on a specific candidate are restricted to a recruiter
  * who owns at least one JD that candidate applied to - see
  * ResourceOwnershipService#canAccessCandidate for why a candidate (who
  * can legitimately apply to many recruiters' JDs) isn't owned outright.
@@ -39,15 +40,6 @@ public class CandidateController {
 
     public CandidateController(CandidateService candidateService) {
         this.candidateService = candidateService;
-    }
-
-    @PostMapping(value = "/api/job-descriptions/{jobId}/candidates", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('RECRUITER') and @resourceOwnershipService.isJobDescriptionOwner(#jobId, authentication)")
-    public ResponseEntity<CandidateApplicationResponse> uploadCandidate(
-            @PathVariable Long jobId,
-            @Valid @ModelAttribute CandidateCreateRequest request) {
-        CandidateApplicationResponse response = candidateService.uploadCandidate(jobId, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/api/job-descriptions/{jobId}/candidates")

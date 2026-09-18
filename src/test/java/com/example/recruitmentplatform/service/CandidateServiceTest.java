@@ -1,7 +1,6 @@
 package com.example.recruitmentplatform.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -9,14 +8,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
-import com.example.recruitmentplatform.dto.CandidateApplicationResponse;
-import com.example.recruitmentplatform.dto.CandidateCreateRequest;
 import com.example.recruitmentplatform.entity.Candidate;
 import com.example.recruitmentplatform.entity.JobDescription;
 import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidFileException;
@@ -26,6 +24,16 @@ import com.example.recruitmentplatform.repository.JobDescriptionRepository;
 import com.example.recruitmentplatform.repository.ScreeningResultRepository;
 import com.example.recruitmentplatform.security.CurrentUserService;
 
+/**
+ * Exercises the shared per-file building blocks CandidateService exposes
+ * (validateResumeFile, storeResumeFile, resolveContact,
+ * findOrCreateCandidate, saveResumeForCandidate, ensureApplication)
+ * directly, in the same sequence BulkUploadService.processOneResume calls
+ * them - there is no separate single-upload orchestration method anymore,
+ * a single resume is processed exactly the way one file in a bulk batch
+ * is, so these tests exercise precisely the code path production traffic
+ * actually uses.
+ */
 class CandidateServiceTest {
 
     private CandidateRepository candidateRepository;
@@ -67,12 +75,30 @@ class CandidateServiceTest {
         );
     }
 
+    /** Mirrors BulkUploadService.processOneResume's call sequence for one file. */
+    private Candidate processResume(MockMultipartFile file, JobDescription jobDescription,
+                                     String overrideName, String overrideEmail, String overridePhone) {
+        candidateService.validateResumeFile(file);
+        Path storedPath = candidateService.storeResumeFile(file);
+        String resumeText = resumeTextExtractionService.extractText(storedPath);
+
+        CandidateService.ResolvedContact contact = candidateService.resolveContact(
+                resumeText, overrideName, overrideEmail, overridePhone);
+
+        Candidate candidate = candidateService.findOrCreateCandidate(contact.name(), contact.email(), contact.phone());
+        Candidate saved = candidateService.saveResumeForCandidate(
+                candidate, contact.name(), contact.phone(), file.getOriginalFilename(), storedPath, resumeText);
+
+        candidateService.ensureApplication(saved, jobDescription);
+        return saved;
+    }
+
     @Test
-    void uploadCandidate_acceptsPdfEvenWhenBrowserReportsOctetStream() {
+    void processResume_acceptsPdfEvenWhenBrowserReportsOctetStream() {
         JobDescription jobDescription = new JobDescription();
         jobDescription.setId(1L);
         jobDescription.setTitle("Java Developer");
-        when(jobDescriptionRepository.findById(1L)).thenReturn(Optional.of(jobDescription));
+
         when(resumeTextExtractionService.extractText(any())).thenReturn("Java developer with Spring experience");
         when(candidateRepository.findByEmail("jane@example.com")).thenReturn(Optional.empty());
         when(candidateRepository.save(any(Candidate.class))).thenAnswer(invocation -> {
@@ -81,44 +107,29 @@ class CandidateServiceTest {
             return candidate;
         });
 
-        CandidateCreateRequest request = new CandidateCreateRequest();
-        request.setName("Jane Doe");
-        request.setEmail("jane@example.com");
-        request.setPhone("555-0101");
-        request.setResume(pdfFile("resume.pdf", "application/octet-stream"));
+        MockMultipartFile file = pdfFile("resume.pdf", "application/octet-stream");
 
-        CandidateApplicationResponse response = candidateService.uploadCandidate(1L, request);
+        Candidate saved = processResume(file, jobDescription, "Jane Doe", "jane@example.com", "555-0101");
 
-        assertNotNull(response);
-        assertEquals(42L, response.candidateId());
-        assertEquals(1L, response.jobDescriptionId());
+        assertEquals(42L, saved.getId());
+        assertEquals("jane@example.com", saved.getEmail());
         verify(candidateRepository).save(any(Candidate.class));
         verify(applicationRepository).save(any());
     }
 
     @Test
-    void uploadCandidate_rejectsFileWithoutPdfMagicBytes() {
-        JobDescription jobDescription = new JobDescription();
-        jobDescription.setId(1L);
-        when(jobDescriptionRepository.findById(1L)).thenReturn(Optional.of(jobDescription));
-
+    void validateResumeFile_rejectsFileWithoutPdfMagicBytes() {
         MockMultipartFile fakeFile = new MockMultipartFile(
                 "resume", "resume.pdf", "application/pdf", "not a real pdf".getBytes(StandardCharsets.UTF_8));
 
-        CandidateCreateRequest request = new CandidateCreateRequest();
-        request.setName("Jane Doe");
-        request.setEmail("jane@example.com");
-        request.setResume(fakeFile);
-
-        assertThrows(InvalidFileException.class, () -> candidateService.uploadCandidate(1L, request));
+        assertThrows(InvalidFileException.class, () -> candidateService.validateResumeFile(fakeFile));
     }
 
     @Test
-    void uploadCandidate_derivesNameAndEmailFromResumeTextWhenNotProvided() {
+    void processResume_derivesNameAndEmailFromResumeTextWhenNotProvided() {
         JobDescription jobDescription = new JobDescription();
         jobDescription.setId(1L);
 
-        when(jobDescriptionRepository.findById(1L)).thenReturn(Optional.of(jobDescription));
         when(resumeTextExtractionService.extractText(any()))
                 .thenReturn("Alex Morgan\nalex.morgan@example.com\n(555) 010-2000\n\nExperienced backend engineer.");
         when(candidateRepository.findByEmail("alex.morgan@example.com")).thenReturn(Optional.empty());
@@ -128,20 +139,19 @@ class CandidateServiceTest {
             return candidate;
         });
 
-        // No name/email/phone supplied - the UI no longer collects them,
+        // No name/email/phone supplied - the UI doesn't collect them,
         // they must come from the resume text itself.
-        CandidateCreateRequest request = new CandidateCreateRequest();
-        request.setResume(pdfFile("resume.pdf", "application/pdf"));
+        MockMultipartFile file = pdfFile("resume.pdf", "application/pdf");
 
-        CandidateApplicationResponse response = candidateService.uploadCandidate(1L, request);
+        Candidate saved = processResume(file, jobDescription, null, null, null);
 
-        assertEquals(7L, response.candidateId());
-        assertEquals("alex.morgan@example.com", response.email());
-        assertEquals("Alex Morgan", response.name());
+        assertEquals(7L, saved.getId());
+        assertEquals("alex.morgan@example.com", saved.getEmail());
+        assertEquals("Alex Morgan", saved.getName());
     }
 
     @Test
-    void uploadCandidate_reusesExistingCandidateByEmailAcrossJobs() {
+    void processResume_reusesExistingCandidateByEmailAcrossJobs() {
         JobDescription jobA = new JobDescription();
         jobA.setId(1L);
         JobDescription jobB = new JobDescription();
@@ -151,24 +161,19 @@ class CandidateServiceTest {
         existing.setId(99L);
         existing.setEmail("jane@example.com");
 
-        when(jobDescriptionRepository.findById(1L)).thenReturn(Optional.of(jobA));
-        when(jobDescriptionRepository.findById(2L)).thenReturn(Optional.of(jobB));
         when(candidateRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(existing));
         when(resumeTextExtractionService.extractText(any())).thenReturn("resume text");
         when(candidateRepository.save(any(Candidate.class))).thenAnswer(inv -> inv.getArgument(0));
         when(applicationRepository.existsByCandidateIdAndJobDescriptionId(99L, 1L)).thenReturn(false);
         when(applicationRepository.existsByCandidateIdAndJobDescriptionId(99L, 2L)).thenReturn(false);
 
-        CandidateCreateRequest request = new CandidateCreateRequest();
-        request.setName("Jane Doe");
-        request.setEmail("jane@example.com");
-        request.setResume(pdfFile("resume.pdf", "application/pdf"));
+        MockMultipartFile file = pdfFile("resume.pdf", "application/pdf");
 
-        CandidateApplicationResponse first = candidateService.uploadCandidate(1L, request);
-        CandidateApplicationResponse second = candidateService.uploadCandidate(2L, request);
+        Candidate first = processResume(file, jobA, "Jane Doe", "jane@example.com", null);
+        Candidate second = processResume(file, jobB, "Jane Doe", "jane@example.com", null);
 
         // Same candidate id is reused across two different job applications.
-        assertEquals(first.candidateId(), second.candidateId());
+        assertEquals(first.getId(), second.getId());
         verify(applicationRepository, org.mockito.Mockito.times(2)).save(any());
     }
 }

@@ -10,16 +10,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.example.recruitmentplatform.aspect.Audited;
 import com.example.recruitmentplatform.dto.CandidateApplicationResponse;
-import com.example.recruitmentplatform.dto.CandidateCreateRequest;
 import com.example.recruitmentplatform.dto.CandidateResponse;
 import static com.example.recruitmentplatform.entity.Enums.AuditAction;
 import com.example.recruitmentplatform.entity.Candidate;
@@ -39,10 +36,20 @@ import com.example.recruitmentplatform.repository.ScreeningResultRepository;
 import com.example.recruitmentplatform.security.CurrentUserService;
 
 /**
- * Handles resume upload, storage, text extraction, candidate/JD
- * application bookkeeping, and the recruiter's final decision on each
- * application. AI screening itself lives in ScreeningService - this class
- * only deals with candidate data, files, and the human decision.
+ * Holds the building blocks for turning one uploaded resume file into a
+ * stored candidate + application: file validation/storage, text
+ * extraction, contact resolution, candidate find-or-create, and the
+ * recruiter's final decision on each application. AI screening itself
+ * lives in ScreeningService - this class only deals with candidate data,
+ * files, and the human decision.
+ *
+ * There is deliberately no "upload one resume" orchestration method here
+ * anymore - BulkUploadService.processOneResume calls these same building
+ * blocks (validateResumeFile, storeResumeFile, resolveContact,
+ * findOrCreateCandidate, saveResumeForCandidate, ensureApplication) for
+ * every file in a batch, whether the batch has one resume or fifty. A
+ * single-file upload is just a batch of one - there is exactly one upload
+ * flow, not two.
  *
  * A candidate is identified by email: uploading a resume for an email that
  * already exists updates that candidate's profile/resume (their most
@@ -99,42 +106,6 @@ public class CandidateService {
     }
 
     /**
-     * Uploads (or re-uploads) a resume for a candidate applying to a JD.
-     * Finds the candidate by email if they already exist, otherwise
-     * creates a new candidate profile.
-     *
-     * @Transactional because this is two writes that must succeed or fail
-     * together: the candidate row (new or updated) and the
-     * CandidateJobApplication join row. Leaving the candidate saved but
-     * the application missing (or vice versa) would be a silently broken
-     * "applied to this JD" state.
-     */
-    @Transactional
-    @CacheEvict(value = "screeningResults", key = "#result.candidateId() + '-' + #result.jobDescriptionId()")
-    @Audited(action = AuditAction.RESUME_UPLOADED, resourceType = "CANDIDATE")
-    public CandidateApplicationResponse uploadCandidate(Long jobId, CandidateCreateRequest request) {
-        JobDescription jobDescription = jobDescriptionRepository.findById(jobId)
-                .orElseThrow(() -> new JobDescriptionNotFoundException(jobId));
-
-        MultipartFile resumeFile = request.getResume();
-        validateResumeFile(resumeFile);
-
-        Path storedFilePath = storeResumeFile(resumeFile);
-        String resumeText = resumeTextExtractionService.extractText(storedFilePath);
-
-        ResolvedContact contact = resolveContact(resumeText, request.getName(), request.getEmail(), request.getPhone());
-
-        Candidate candidate = findOrCreateCandidate(contact.name(), contact.email(), contact.phone());
-        Candidate savedCandidate = saveResumeForCandidate(
-                candidate, contact.name(), contact.phone(), resumeFile.getOriginalFilename(),
-                storedFilePath, resumeText);
-
-        ensureApplication(savedCandidate, jobDescription);
-
-        return toApplicationResponse(savedCandidate, jobDescription);
-    }
-
-    /**
      * Resolves a candidate's name/email/phone: any explicitly-provided
      * value wins, otherwise it's read from the resume text. An email is
      * required one way or another (it's how candidates are deduplicated
@@ -170,8 +141,8 @@ public class CandidateService {
     }
 
     /**
-     * Finds an existing candidate by email or creates a bare one. Used by
-     * both the single-upload flow above and the bulk upload worker tasks.
+     * Finds an existing candidate by email or creates a bare one. Called
+     * once per resume by BulkUploadService.processOneResume.
      */
     public Candidate findOrCreateCandidate(String name, String email, String phone) {
         return candidateRepository.findByEmail(email).orElseGet(() -> {
@@ -184,8 +155,8 @@ public class CandidateService {
     }
 
     /**
-     * Applies a resume upload's fields to a candidate and saves it. Shared
-     * by the single-upload flow and the bulk upload worker tasks.
+     * Applies a resume upload's fields to a candidate and saves it. Called
+     * once per resume by BulkUploadService.processOneResume.
      */
     public Candidate saveResumeForCandidate(
             Candidate candidate, String name, String phone, String originalFileName,
@@ -385,7 +356,7 @@ public class CandidateService {
     private CandidateApplicationResponse toApplicationResponse(
             Candidate candidate, JobDescription jobDescription, CandidateJobApplication application) {
         Optional<ScreeningResult> latestScreening = screeningResultRepository
-                .findFirstByCandidateIdAndJobDescriptionIdOrderByScreenedAtDesc(candidate.getId(), jobDescription.getId());
+                .findLatestScreeningResult(candidate.getId(), jobDescription.getId());
 
         return new CandidateApplicationResponse(
                 candidate.getId(),

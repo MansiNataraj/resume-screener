@@ -19,7 +19,6 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import static com.example.recruitmentplatform.exception.ApiExceptions.AiScreeningException;
 import static com.example.recruitmentplatform.exception.ApiExceptions.CandidateNotFoundException;
 import static com.example.recruitmentplatform.exception.ApiExceptions.DuplicateEmailException;
-import static com.example.recruitmentplatform.exception.ApiExceptions.EmailSendException;
 import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidFileException;
 import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidRequestException;
 import static com.example.recruitmentplatform.exception.ApiExceptions.JobDescriptionNotFoundException;
@@ -74,11 +73,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AiScreeningException.class)
     public ResponseEntity<ApiError> handleAiScreeningFailure(AiScreeningException ex) {
         return build(HttpStatus.BAD_GATEWAY, "AI screening failed: " + ex.getMessage(), null);
-    }
-
-    @ExceptionHandler(EmailSendException.class)
-    public ResponseEntity<ApiError> handleEmailFailure(EmailSendException ex) {
-        return build(HttpStatus.BAD_GATEWAY, ex.getMessage(), null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

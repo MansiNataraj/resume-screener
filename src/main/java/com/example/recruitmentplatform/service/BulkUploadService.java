@@ -134,7 +134,12 @@ public class BulkUploadService {
         // Authentication in their own thread-local security context.
         String actor = currentUserService.getCurrentUserEmailOrNull();
 
-        batchCoordinatorExecutor.submit(() -> runBatch(batch.getId(), jobDescription, bufferedResumes, metaByFileName, actor));
+        batchCoordinatorExecutor.submit(
+            () -> runBatch(batch.getId(), 
+            jobDescription, 
+            bufferedResumes, 
+            metaByFileName, 
+            actor));
 
         return screeningBatchService.getBatch(batch.getId());
     }
@@ -170,7 +175,12 @@ public class BulkUploadService {
 
             for (MultipartFile file : resumes) {
                 BulkCandidateMeta meta = metaByFileName.get(file.getOriginalFilename());
-                workerPool.submit(() -> processOneResume(jobDescription, file, meta, latch, batchId));
+                workerPool.submit(
+                    () -> processOneResume(jobDescription, 
+                        file, 
+                        meta, 
+                        latch, 
+                        batchId));
             }
 
             awaitCompletion(latch);

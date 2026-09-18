@@ -28,9 +28,6 @@ import static com.example.recruitmentplatform.exception.ApiExceptions.InvalidReq
 import com.example.recruitmentplatform.repository.CandidateJobApplicationRepository;
 import com.example.recruitmentplatform.repository.EmailLogRepository;
 import com.example.recruitmentplatform.security.CurrentUserService;
-import com.example.recruitmentplatform.service.CandidateService;
-import com.example.recruitmentplatform.service.JobDescriptionService;
-import com.example.recruitmentplatform.service.RankingService;
 
 /**
  * Sends recruiter-triggered emails to candidates and logs every attempt.
@@ -136,7 +133,7 @@ public class EmailService {
         // got that message. Only checked when we actually have a job to
         // scope the check to; an email sent with no jobDescriptionId can't
         // be deduped this way and always goes through.
-        if (jobDescription != null && emailLogRepository.existsByCandidateIdAndJobDescription_IdAndEmailTypeAndStatus(
+        if (jobDescription != null && emailLogRepository.alreadySent(
                 candidate.getId(), jobDescription.getId(), emailType, EmailStatus.SENT)) {
             log.info("Skipping {} email to candidate {} for job {} - already sent previously",
                     emailType, candidate.getId(), jobDescription.getId());
