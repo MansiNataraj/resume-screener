@@ -1,5 +1,7 @@
 # AI Recruitment Platform
 
+[![CI](https://github.com/MansiNataraj/resume-screener/actions/workflows/ci.yml/badge.svg)](https://github.com/MansiNataraj/resume-screener/actions/workflows/ci.yml)
+
 A Spring Boot app for recruiters: create job descriptions, bulk-upload resumes, let AI screen and rank candidates, then review, report on and email them.
 
 ## Features
