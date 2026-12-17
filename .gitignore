@@ -39,4 +39,4 @@ uploads/
 
 
 _snapshot_before_upgrade.tar.gz
-postman_collection.json
+postman_collection.json.DS_Store
