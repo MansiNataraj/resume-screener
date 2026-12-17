@@ -23,3 +23,12 @@ export $(grep -v '^#' .env | xargs)
 ./mvnw spring-boot:run
 ```
 Run the tests with `./mvnw test`. They use an in-memory H2 database, so no external services are needed.
+
+## Run with Docker
+Starts the app, PostgreSQL and a local mail catcher (MailHog). Only an OpenAI key is needed.
+
+```bash
+export OPENAI_API_KEY=sk-...
+docker compose up --build
+```
+Open http://localhost:8080. Candidate emails show up at http://localhost:8025.
